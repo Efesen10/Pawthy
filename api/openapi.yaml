@@ -1,29 +1,28 @@
 openapi: 3.1.0
 info:
   title: Pawthy — Pet Health Portal API
-  version: 0.6.3
-  description: 'Draft API-first contract for SENG 321 Sprint 1. Single clinic and one veterinarian/administrator.
-    Revised US-11 and US-12: the veterinarian configures recurring weekly working hours, exceptional blocked periods,
-    clinic contact information, and manually records appointments arranged by telephone or in person. Pet owners
-    can only view the privacy-safe availability calendar and contact the clinic. Online appointment requests and
-    approval/rejection workflows are not supported. Appointments have start and end times, at least 10 minutes
-    duration, and one or more pets. Cancelled appointments remain in history but no longer occupy calendar time.
-    The calendar combines working hours, blocked periods and non-cancelled appointments. All times are Europe/Istanbul,
-    represented as ISO 8601 timestamps with offsets. No billing, external SMS/email or automated diagnosis. These
-    are proposed contracts, not implemented endpoints.
+  version: 0.7.0-sprint3-draft.1
+  description: 'Draft API-first contract for Pawthy. Single clinic and one veterinarian/administrator. Revised US-11
+    and US-12: the veterinarian configures recurring weekly working hours, exceptional blocked periods, clinic contact
+    information, and manually records appointments arranged by telephone or in person. Pet owners can only view
+    the privacy-safe availability calendar and contact the clinic. Online appointment requests and approval/rejection
+    workflows are not supported. Appointments have start and end times, at least 10 minutes duration, and one or
+    more pets. Cancelled appointments remain in history but no longer occupy calendar time. The calendar combines
+    working hours, blocked periods and non-cancelled appointments. All times are Europe/Istanbul, represented as
+    ISO 8601 timestamps with offsets. No billing, external SMS/email or automated diagnosis. These are proposed
+    contracts, not implemented endpoints.
 
 
     Conventions: Bearer token authentication unless an operation specifies security: []. x-roles lists authorized
     roles. Unauthorized role -> 403; another owner''s private resource -> 404. List operations use items/next_cursor
-    and limit/cursor. Validation errors use application/problem+json. The veterinarian must not publish owner
-    identities or visit details in the public availability response.
+    and limit/cursor. Validation errors use application/problem+json. The veterinarian must not publish owner identities
+    or visit details in the public availability response.
 
 
     Changes v0.6.0: aligned US-11/US-12 to Updated User Stories: removed online booking, PENDING_APPROVAL/REJECTED
-    and decision operation; added recurring weekly schedule, blocked periods, public availability, veterinary
-    manual appointment creation and edits, explicit ends_at and minimum 10-minute duration. Preserved unrelated
-    endpoints. Appointment notifications were removed because changes are communicated through existing clinic
-    contact methods.
+    and decision operation; added recurring weekly schedule, blocked periods, public availability, veterinary manual
+    appointment creation and edits, explicit ends_at and minimum 10-minute duration. Preserved unrelated endpoints.
+    Appointment notifications were removed because changes are communicated through existing clinic contact methods.
 
 
     Changes v0.6.1: removed the pet-owner symptom/diary entry feature (US-05), including symptom catalogue, observation
@@ -38,13 +37,21 @@ info:
 
 
     Changes v0.6.3: restored owner-entered Daily Health Diary functions (US-05 and US-06), including the symptom
-    catalogue, optional timestamped health observations, owner-only create/edit/delete, veterinarian read-only
-    access, chronological and calendar-based history data, and symptom-frequency/timeline statistics. Unrecorded
-    days are not assumed healthy; results are informational, not diagnostic. Kept the v0.6.2 veterinarian-managed
-    visual calendar and manual-appointment workflow. Aligned story references to the final 13-story backlog: appointment
+    catalogue, optional timestamped health observations, owner-only create/edit/delete, veterinarian read-only access,
+    chronological and calendar-based history data, and symptom-frequency/timeline statistics. Unrecorded days are
+    not assumed healthy; results are informational, not diagnostic. Kept the v0.6.2 veterinarian-managed visual
+    calendar and manual-appointment workflow. Aligned story references to the final 13-story backlog: appointment
     management is US-12 and Light/Dark Theme is US-13.
 
-    '
+
+
+    Changes v0.7.0-sprint3-draft.1: aligned the first Sprint 3 MVP slices (US-01, US-02, US-03, US-04, US-05, US-07
+    and US-08). Owner accounts use stable Owner IDs and mandatory phone numbers. Owners sign in by Owner ID; the
+    veterinarian uses email. All protected operations enforce role and object-level access and the first-login password-change
+    gate. Pet identity requires life stage, birth-date accuracy and microchip status. Diary entries distinguish
+    observation and creation timestamps. Owner medical history is read-only and excludes soft-deleted records. Existing
+    non-P0 operations remain part of the contract; this version does not certify their revised SRS alignment or
+    implementation.'
 servers:
 - url: /api/v1
   description: Proposed Django API prefix (subject to team confirmation)
@@ -80,6 +87,15 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/LoginRequest'
+            examples:
+              petOwner:
+                value:
+                  owner_id: owner-1
+                  password: example-password
+              veterinarian:
+                value:
+                  email: vet@example.com
+                  password: example-password
       responses:
         '200':
           description: Authenticated (first login may require password change)
@@ -99,15 +115,19 @@ paths:
         '429':
           $ref: '#/components/responses/TooManyRequests'
       security: []
+      description: Authenticate a Pet Owner with Owner ID and password, or the veterinarian with email and password.
+        Exactly one identifier is permitted. Derive the authenticated role from the verified server-side account,
+        never from client-supplied role data. Return the same authentication failure for invalid credentials regardless
+        of account existence. A first-login token permits only password change and logout.
   /auth/change-password:
     post:
       tags:
       - Authentication
       operationId: changeFirstPassword
       summary: Change password, including required first-login change
-      description: Wrong current_password or a new password equal to the current one returns 422 with a 
-        field error. Succeeding clears must_change_password and invalidates the previous temporary password 
-        and tokens issued before the change.
+      description: Validate the current password, new password and confirmation; reject mismatches or password-policy
+        violations with 422. On success, atomically clear must_change_password and invalidate the temporary password
+        and all pre-change tokens. A new login is required before protected features can be accessed.
       x-roles:
       - PET_OWNER
       - VETERINARIAN
@@ -155,7 +175,7 @@ paths:
                 owner:
                   id: owner-1
                   full_name: Ayse Demir
-                  email: owner@example.com
+                  phone_number: '+905551234567'
                 temporary_password: shown-once-example
                 shown_once: true
         '401':
@@ -166,6 +186,10 @@ paths:
           $ref: '#/components/responses/EmailAlreadyExists'
         '422':
           $ref: '#/components/responses/Unprocessable'
+      description: Only an authenticated veterinarian may create a Pet Owner. Require a valid full name and phone
+        number; optional email is contact information only. Generate a unique immutable Owner ID and a secure temporary
+        password, store only a password hash and return the temporary password once. Reuse the same account when registering
+        additional pets. No public self-registration.
     get:
       tags:
       - Owner Accounts
@@ -182,7 +206,7 @@ paths:
         required: false
         schema:
           type: string
-        description: Search by name or e-mail.
+        description: Search by name, Owner ID, phone number or optional contact email.
       - $ref: '#/components/parameters/Limit'
       - $ref: '#/components/parameters/Cursor'
       responses:
@@ -198,6 +222,8 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+      description: Owner account contact information is restricted to the veterinarian; no Pet Owner may read another
+        owner account.
   /species:
     get:
       tags:
@@ -290,6 +316,9 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+      description: For a Pet Owner, return only pets linked to the authenticated Owner ID; another owner’s pet is
+        not accessible. Veterinary-controlled identity fields are read-only for owners. Estimated ages must be identified
+        as approximate.
   /pet-owners/{ownerId}/pets:
     post:
       tags:
@@ -327,6 +356,9 @@ paths:
           $ref: '#/components/responses/NotFound'
         '422':
           $ref: '#/components/responses/Unprocessable'
+      description: Only a veterinarian may register a pet under an existing owner account. Generate a permanent Pet
+        ID and persist the owner association. Validate species-specific life stage, birth-date accuracy, and microchip
+        status/number. Multiple pets may share an owner without creating a new owner account.
     get:
       tags:
       - Pets
@@ -399,6 +431,9 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+      description: For a Pet Owner, return only pets linked to the authenticated Owner ID; another owner’s pet is
+        not accessible. Veterinary-controlled identity fields are read-only for owners. Estimated ages must be identified
+        as approximate.
     patch:
       tags:
       - Pets
@@ -739,6 +774,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+      description: Owners see their own pet entries only. The veterinarian can read but may not modify or delete owner
+        observations. Empty days are not evidence of health.
     post:
       tags:
       - Diary
@@ -778,6 +815,7 @@ paths:
                   symptom_code: DIARRHEA
                 normal_no_concerns: false
                 notes: Soft stool this morning.
+                created_at: '2026-11-02T10:35:00+03:00'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -786,14 +824,19 @@ paths:
           $ref: '#/components/responses/NotFound'
         '422':
           $ref: '#/components/responses/Unprocessable'
+      description: Only the authenticated Pet Owner can create an observation for their own pet. Derive the creator
+        from the authenticated account and the pet from the authorized path. Default omitted observed_at to server
+        time, reject future times with 422, and store a separate immutable created_at timestamp. Do not infer health
+        status or diagnoses from missing entries.
   /pets/{petId}/observations/{observationId}:
     patch:
       tags:
       - Diary
       operationId: updateObservation
       summary: Owner edits an observation they created
-      description: Returns 422 if the edited entry would have no observation item, no Normal / No Concerns 
-        flag and no note.
+      description: Returns 422 if the edited entry would have no observation item, no Normal / No Concerns flag and
+        no note. Only the authenticated creator may modify this observation for their own pet; the veterinarian has
+        read-only access. Verify that observationId belongs to petId.
       x-roles:
       - PET_OWNER
       x-user-stories:
@@ -861,6 +904,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+      description: Only the authenticated creator may modify this observation for their own pet; the veterinarian
+        has read-only access. Verify that observationId belongs to petId.
   /pets/{petId}/observation-statistics:
     get:
       tags:
@@ -929,7 +974,8 @@ paths:
       - $ref: '#/components/parameters/Cursor'
       responses:
         '200':
-          description: Most recent first
+          description: Non-deleted clinical history for the authorized owner, ordered newest first; empty list when
+            no visible records exist.
           content:
             application/json:
               schema:
@@ -942,6 +988,13 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+      description: The veterinarian may read records for registered pets. A Pet Owner may read only non-deleted records
+        for their own selected pet, with no create, edit or delete permissions. Exclude logically deleted records
+        from owner responses until restored by the veterinarian. Return all populated clinical fields, newest visit
+        date first, with a stable tie-breaker for records on the same date. Omit unpopulated optional clinical fields
+        or return them as empty strings; the client must not present them as recorded medical information. Return
+        an empty items array and null next_cursor when no records exist. Reject access to another owner’s pet with
+        404.
     post:
       tags:
       - Medical Records
@@ -979,6 +1032,10 @@ paths:
           $ref: '#/components/responses/NotFound'
         '422':
           $ref: '#/components/responses/Unprocessable'
+      description: Only the veterinarian can create a clinical record for an existing pet. Visit date and visit type
+        are mandatory; all other clinical fields are optional. Generate a unique record ID, persist the pet and veterinarian
+        associations, and allow multiple records for the same pet on the same date. Owners cannot create, edit or
+        delete official clinical records.
   /pets/{petId}/medical-records/{recordId}:
     patch:
       tags:
@@ -1022,6 +1079,8 @@ paths:
           $ref: '#/components/responses/NotFound'
         '422':
           $ref: '#/components/responses/Unprocessable'
+      description: Only the veterinarian can modify a record. Validate recordId belongs to petId. Never modify owner
+        diary entries as a side effect.
   /species/{speciesCode}/vaccines:
     get:
       tags:
@@ -1664,6 +1723,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+      description: Owner account contact information is restricted to the veterinarian; no Pet Owner may read another
+        owner account.
   /pet-owners/{ownerId}/temporary-password:
     post:
       tags:
@@ -1976,18 +2037,44 @@ components:
       type: http
       scheme: bearer
       bearerFormat: JWT
-      description: Proposed API authentication; final Django authentication scheme to be agreed.
+      description: Bearer access token issued by the server. For every protected operation, validate token, authenticated
+        role and object-level ownership. Except for change-password and logout, a token with must_change_password cannot
+        access protected operations (403 PASSWORD_CHANGE_REQUIRED). Enforce token invalidation server-side after password
+        change or logout.
   schemas:
     LoginRequest:
+      oneOf:
+      - $ref: '#/components/schemas/OwnerLoginRequest'
+      - $ref: '#/components/schemas/VeterinarianLoginRequest'
+    OwnerLoginRequest:
       type: object
+      additionalProperties: false
+      properties:
+        owner_id:
+          type: string
+          minLength: 1
+          example: owner-1
+        password:
+          type: string
+          format: password
+          minLength: 1
+          writeOnly: true
+      required:
+      - owner_id
+      - password
+    VeterinarianLoginRequest:
+      type: object
+      additionalProperties: false
       properties:
         email:
           type: string
           format: email
-          example: owner@example.com
+          example: vet@example.com
         password:
           type: string
           format: password
+          minLength: 1
+          writeOnly: true
       required:
       - email
       - password
@@ -2022,40 +2109,73 @@ components:
         current_password:
           type: string
           format: password
+          minLength: 1
+          writeOnly: true
         new_password:
           type: string
           format: password
+          minLength: 1
+          writeOnly: true
+        new_password_confirmation:
+          type: string
+          format: password
+          minLength: 1
+          writeOnly: true
       required:
       - current_password
       - new_password
+      - new_password_confirmation
+      additionalProperties: false
+      description: The confirmation must match new_password. The server enforces the approved password policy and rejects
+        a new password equal to the current password.
     OwnerAccountRequest:
       type: object
       properties:
         full_name:
           type: string
+          minLength: 1
+          pattern: \S
           example: Ayse Demir
         email:
           type: string
           format: email
           example: owner@example.com
+          description: Optional contact email; not an Owner login identifier.
+        phone_number:
+          type: string
+          pattern: ^\+?[0-9]{7,15}$
+          description: 'Normalized telephone number: 7–15 digits, optionally prefixed by +.'
+          example: '+905551234567'
       required:
       - full_name
-      - email
+      - phone_number
+      additionalProperties: false
     OwnerAccount:
       type: object
       properties:
         id:
           type: string
           example: owner-1
+          readOnly: true
+          description: Unique, permanent, system-generated Owner ID; independent of the telephone number.
         full_name:
           type: string
+          minLength: 1
+          pattern: \S
+          example: Ayse Demir
         email:
           type: string
           format: email
+          description: Optional contact email; not an Owner login identifier.
+        phone_number:
+          type: string
+          pattern: ^\+?[0-9]{7,15}$
+          description: 'Normalized telephone number: 7–15 digits, optionally prefixed by +.'
+          example: '+905551234567'
       required:
       - id
       - full_name
-      - email
+      - phone_number
     OwnerProvisioned:
       type: object
       properties:
@@ -2063,8 +2183,9 @@ components:
           $ref: '#/components/schemas/OwnerAccount'
         temporary_password:
           type: string
-          description: Returned only once to the veterinarian for in-person handover; never returned in 
-            normal account reads.
+          description: Cryptographically random temporary password. Returned only in the authorized provisioning response;
+            never returned in normal account reads, stored in plaintext, or delivered by email/SMS.
+          format: password
         shown_once:
           type: boolean
           const: true
@@ -2112,10 +2233,16 @@ components:
         name:
           type: string
           example: Luna
+          minLength: 1
+          pattern: \S
         species_code:
           type: string
           example: CAT
           description: Use OTHER for species outside predefined choices.
+          enum:
+          - CAT
+          - DOG
+          - OTHER
         other_species_name:
           type: string
           description: Required (non-blank) when species_code is OTHER.
@@ -2126,9 +2253,7 @@ components:
         date_of_birth:
           type: string
           format: date
-        estimated_age_months:
-          type: integer
-          minimum: 0
+          description: Exact or estimated birth date as indicated by birth_date_accuracy.
         sex:
           type: string
           enum:
@@ -2137,10 +2262,32 @@ components:
           - UNKNOWN
         microchip_number:
           type: string
+          minLength: 1
+          pattern: \S
+          description: Required when microchip_status is YES; omitted when NO.
+        life_stage:
+          type: string
+          minLength: 1
+          pattern: \S
+          description: Veterinarian-selected life stage. The server validates it against the selected species.
+        birth_date_accuracy:
+          type: string
+          enum:
+          - EXACT
+          - ESTIMATED
+        microchip_status:
+          type: string
+          enum:
+          - 'YES'
+          - 'NO'
       required:
       - name
       - species_code
       - sex
+      - date_of_birth
+      - birth_date_accuracy
+      - life_stage
+      - microchip_status
       allOf:
       - if:
           properties:
@@ -2151,14 +2298,42 @@ components:
         then:
           required:
           - other_species_name
+      - if:
+          properties:
+            microchip_status:
+              const: 'YES'
+          required:
+          - microchip_status
+        then:
+          required:
+          - microchip_number
+      - if:
+          properties:
+            microchip_status:
+              const: 'NO'
+          required:
+          - microchip_status
+        then:
+          not:
+            required:
+            - microchip_number
+      additionalProperties: false
     VetPetUpdate:
       type: object
-      description: Veterinarian-controlled identity and clinical-status fields only.
+      description: Veterinarian-controlled identity and clinical-status fields only. Validate the complete merged profile,
+        including species/life-stage compatibility, birth-date accuracy and conditional microchip number. When status
+        changes to NO, clear the existing number. Owner ID and Pet ID are immutable.
       properties:
         name:
           type: string
+          minLength: 1
+          pattern: \S
         species_code:
           type: string
+          enum:
+          - CAT
+          - DOG
+          - OTHER
         other_species_name:
           type: string
           pattern: \S
@@ -2169,9 +2344,7 @@ components:
         date_of_birth:
           type: string
           format: date
-        estimated_age_months:
-          type: integer
-          minimum: 0
+          description: Exact or estimated birth date as indicated by birth_date_accuracy.
         sex:
           type: string
           enum:
@@ -2179,13 +2352,33 @@ components:
           - MALE
           - UNKNOWN
         microchip_number:
-          type: string
+          type:
+          - string
+          - 'null'
+          minLength: 1
+          pattern: \S
+          description: Set to null to clear a number when microchip_status is NO. The merged profile is validated server-side.
         clinical_status:
           type: string
           enum:
           - ACTIVE
           - DECEASED
           - NO_LONGER_AT_CLINIC
+        life_stage:
+          type: string
+          minLength: 1
+          pattern: \S
+          description: Veterinarian-selected life stage. The server validates it against the selected species.
+        birth_date_accuracy:
+          type: string
+          enum:
+          - EXACT
+          - ESTIMATED
+        microchip_status:
+          type: string
+          enum:
+          - 'YES'
+          - 'NO'
       allOf:
       - if:
           properties:
@@ -2196,21 +2389,31 @@ components:
         then:
           required:
           - other_species_name
+      additionalProperties: false
     Pet:
       type: object
       properties:
         id:
           type: string
           example: pet-1
+          readOnly: true
+          description: Unique permanent system-generated Pet ID.
         owner_id:
           type: string
           example: owner-1
+          readOnly: true
         name:
           type: string
           example: Luna
+          minLength: 1
+          pattern: \S
         species_code:
           type: string
           example: CAT
+          enum:
+          - CAT
+          - DOG
+          - OTHER
         other_species_name:
           type: string
         breed:
@@ -2218,8 +2421,12 @@ components:
         date_of_birth:
           type: string
           format: date
+          description: Exact or estimated birth date as indicated by birth_date_accuracy.
         estimated_age_months:
           type: integer
+          minimum: 0
+          readOnly: true
+          description: Optional derived age; display as approximate when birth_date_accuracy is ESTIMATED.
         sex:
           type: string
           enum:
@@ -2228,6 +2435,9 @@ components:
           - UNKNOWN
         microchip_number:
           type: string
+          minLength: 1
+          pattern: \S
+          description: Required when microchip_status is YES; omitted when NO.
         clinical_photo_url:
           type: string
           format: uri
@@ -2241,6 +2451,21 @@ components:
         archived_by_owner:
           type: boolean
           default: false
+        life_stage:
+          type: string
+          minLength: 1
+          pattern: \S
+          description: Veterinarian-selected life stage. The server validates it against the selected species.
+        birth_date_accuracy:
+          type: string
+          enum:
+          - EXACT
+          - ESTIMATED
+        microchip_status:
+          type: string
+          enum:
+          - 'YES'
+          - 'NO'
       required:
       - id
       - owner_id
@@ -2249,6 +2474,42 @@ components:
       - sex
       - clinical_status
       - archived_by_owner
+      - date_of_birth
+      - birth_date_accuracy
+      - life_stage
+      - microchip_status
+      allOf:
+      - if:
+          properties:
+            species_code:
+              const: OTHER
+          required:
+          - species_code
+        then:
+          required:
+          - other_species_name
+          properties:
+            other_species_name:
+              pattern: \S
+      - if:
+          properties:
+            microchip_status:
+              const: 'YES'
+          required:
+          - microchip_status
+        then:
+          required:
+          - microchip_number
+      - if:
+          properties:
+            microchip_status:
+              const: 'NO'
+          required:
+          - microchip_status
+        then:
+          not:
+            required:
+            - microchip_number
     PetList:
       type: object
       properties:
@@ -2337,14 +2598,16 @@ components:
               pattern: \S
     ObservationInput:
       type: object
-      description: At least one observation item, normal_no_concerns=true, or a nonblank note must be 
-        supplied. normal_no_concerns=true cannot be combined with symptom items. observed_at must not be in 
-        the future (422 FUTURE_TIME). Multiple entries per pet/day are allowed.
+      description: Supply at least one symptom item, an explicit Normal / No Concerns selection, or a nonblank note.
+        Normal / No Concerns is mutually exclusive with symptom items. observed_at defaults to the current server time
+        when omitted and cannot be in the future. Multiple entries per pet/day are independent records.
       properties:
         observed_at:
           type: string
           format: date-time
           example: '2026-11-02T10:30:00+03:00'
+          description: Optional observation time; defaults to current server time when omitted. Past times are allowed;
+            future times are rejected.
         observations:
           type: array
           items:
@@ -2355,8 +2618,6 @@ components:
         notes:
           type: string
           example: Soft stool this morning; drank less water.
-      required:
-      - observed_at
       anyOf:
       - required:
         - observations
@@ -2384,12 +2645,12 @@ components:
           properties:
             observations:
               maxItems: 0
+      additionalProperties: false
     ObservationUpdate:
       type: object
-      description: Partial owner edit; only provided fields change. After applying the change the entry must
-        still contain at least one observation item, normal_no_concerns=true, or a nonblank note; otherwise 
-        422. normal_no_concerns=true cannot coexist with symptom items; observed_at must not be in the 
-        future.
+      description: Partial owner edit; only provided fields change. After applying the change the entry must still contain
+        at least one observation item, normal_no_concerns=true, or a nonblank note; otherwise 422. normal_no_concerns=true
+        cannot coexist with symptom items; observed_at must not be in the future.
       properties:
         observed_at:
           type: string
@@ -2405,18 +2666,22 @@ components:
         notes:
           type: string
           example: Soft stool this morning; drank less water.
+      additionalProperties: false
     Observation:
       type: object
       properties:
         id:
           type: string
           example: obs-1
+          readOnly: true
         pet_id:
           type: string
           example: pet-1
+          readOnly: true
         created_by_owner_id:
           type: string
           example: owner-1
+          readOnly: true
         observed_at:
           type: string
           format: date-time
@@ -2431,11 +2696,18 @@ components:
         notes:
           type: string
           example: Soft stool this morning; drank less water.
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+          description: Immutable server-generated creation timestamp, distinct from observed_at.
+          example: '2026-11-02T10:35:00+03:00'
       required:
       - id
       - pet_id
       - created_by_owner_id
       - observed_at
+      - created_at
     ObservationList:
       type: object
       properties:
@@ -2568,6 +2840,7 @@ components:
       required:
       - visit_date
       - visit_type
+      additionalProperties: false
     MedicalRecordUpdate:
       type: object
       description: Partial veterinary edit; only provided fields change.
@@ -2595,15 +2868,19 @@ components:
           type: string
         additional_clinical_notes:
           type: string
+      additionalProperties: false
     MedicalRecord:
       type: object
       properties:
         id:
           type: string
+          readOnly: true
         pet_id:
           type: string
+          readOnly: true
         veterinarian_id:
           type: string
+          readOnly: true
         visit_date:
           type: string
           format: date
