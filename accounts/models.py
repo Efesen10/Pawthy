@@ -11,3 +11,7 @@ class User(AbstractUser):
     owner_id = models.CharField(max_length=20, unique=True, null=True, blank=True)
     phone = models.CharField(max_length=20)
     must_change_password = models.BooleanField(default=False)
+
+    @property
+    def api_role(self):
+        return "VETERINARIAN" if self.role == self.Role.VET else "PET_OWNER"

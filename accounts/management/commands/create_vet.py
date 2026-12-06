@@ -6,22 +6,26 @@ from accounts.models import User
 
 
 class Command(BaseCommand):
-    help = "Create a veterinarian account."
+    help = "Create a veterinarian account (signs in with email)."
 
     def add_arguments(self, parser):
-        parser.add_argument("username")
+        parser.add_argument("email")
         parser.add_argument("--password", default=None)
         parser.add_argument("--phone", default="")
 
     def handle(self, *args, **options):
-        username = options["username"]
-        if User.objects.filter(username=username).exists():
-            raise CommandError(f"User '{username}' already exists.")
+        email = options["email"].strip().lower()
+        if (
+            User.objects.filter(email__iexact=email).exists()
+            or User.objects.filter(username__iexact=email).exists()
+        ):
+            raise CommandError(f"An account with '{email}' already exists.")
         password = options["password"] or getpass("Password: ")
         User.objects.create_user(
-            username=username,
+            username=email,
+            email=email,
             password=password,
             role=User.Role.VET,
             phone=options["phone"],
         )
-        self.stdout.write(self.style.SUCCESS(f"Veterinarian '{username}' created."))
+        self.stdout.write(self.style.SUCCESS(f"Veterinarian '{email}' created."))
