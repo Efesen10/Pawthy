@@ -2,7 +2,7 @@ from rest_framework.permissions import BasePermission
 
 
 class IsVet(BasePermission):
-    message = "Only veterinarians can perform this action."
+    message = "Your role does not allow this operation."
 
     def has_permission(self, request, view):
         user = request.user
@@ -10,10 +10,11 @@ class IsVet(BasePermission):
 
 
 class PasswordChangeNotRequired(BasePermission):
-    message = "You must change your temporary password before using this function."
+    message = "Change the temporary password before using the application."
+    code = "password_change_required"
 
     def has_permission(self, request, view):
         user = request.user
         if not (user and user.is_authenticated):
-            return True  # authentication is checked by the other permission classes
+            return True  # authentication itself is checked by IsAuthenticated
         return not user.must_change_password
