@@ -147,3 +147,13 @@ vite.config.ts.timestamp-*
 
 # Turbo Repo
 .turbo
+
+
+.venv/
+.env
+db.sqlite3
+__pycache__/
+*.pyc
+htmlcov/
+.coverage
+coverage.xml
