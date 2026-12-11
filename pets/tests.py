@@ -98,3 +98,100 @@ class P0EndpointTests(APITestCase):
         self.login(self.b)
         self.assertEqual(self.client.get(path).status_code, 404)
         self.assertEqual(self.client.get(f"/api/v1/pets/{self.other.pk}/medical-records").data, {"items": [], "next_cursor": None})
+
+    def test_veterinarian_pet_patch_validates_merged_state(self):
+        self.login(self.vet)
+        response = self.client.patch(self.path, {"name": "Luna updated"}, format="json")
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(response.data["owner_id"], "A-1")
+        self.assertEqual(response.data["id"], str(self.pet.pk))
+        for data in ({"species_code": "DOG", "life_stage": "KITTEN"},
+                     {"species_code": "OTHER"}, {"owner_id": "B-1"},
+                     {"archived_by_owner": True}, {"microchip_status": "YES"}):
+            self.assertEqual(self.client.patch(self.path, data, format="json").status_code, 422)
+        response = self.client.patch(self.path, {"microchip_status": "YES", "microchip_number": "123456"}, format="json")
+        self.assertEqual(response.status_code, 200, response.data)
+        response = self.client.patch(self.path, {"microchip_status": "NO", "microchip_number": None}, format="json")
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertNotIn("microchip_number", response.data)
+        self.pet.refresh_from_db()
+        self.assertEqual(self.pet.microchip_number, "")
+        self.assertEqual(self.pet.name, "Luna updated")
+        self.login(self.a)
+        self.assertEqual(self.client.patch(self.path, {"name": "Forbidden"}, format="json").status_code, 403)
+
+    def test_observation_edit_delete_creator_pet_scope(self):
+        self.login(self.a)
+        path = self.path + "/observations"
+        response = self.client.post(path, {"notes": "original"}, format="json")
+        self.assertEqual(response.status_code, 201, response.data)
+        detail = path + "/" + response.data["id"]
+        created = response.data["created_at"]
+        other_pet = Pet.objects.create(owner=self.a, **self.payload)
+        wrong_path = f"/api/v1/pets/{other_pet.pk}/observations/{response.data['id']}"
+        self.assertEqual(self.client.patch(wrong_path, {"notes": "wrong pet"}, format="json").status_code, 404)
+        self.assertEqual(self.client.delete(wrong_path).status_code, 404)
+        self.assertEqual(self.client.patch(detail, {"notes": ""}, format="json").status_code, 422)
+        self.assertEqual(self.client.patch(detail, {"created_by_owner_id": "B-1"}, format="json").status_code, 422)
+        self.assertEqual(self.client.patch(detail, {"observed_at": (timezone.now() + timedelta(days=1)).isoformat()}, format="json").status_code, 422)
+        result = self.client.patch(detail, {"notes": "edited"}, format="json")
+        self.assertEqual(result.status_code, 200, result.data)
+        self.assertEqual(result.data["created_at"], created)
+        self.assertEqual(result.data["notes"], "edited")
+        self.login(self.b)
+        self.assertEqual(self.client.patch(detail, {"notes": "unauthorized"}, format="json").status_code, 404)
+        self.assertEqual(self.client.delete(detail).status_code, 404)
+        self.login(self.vet)
+        self.assertEqual(self.client.patch(detail, {"notes": "vet"}, format="json").status_code, 403)
+        self.assertEqual(self.client.delete(detail).status_code, 403)
+        self.login(self.a)
+        self.assertEqual(self.client.delete(detail).status_code, 204)
+        self.assertEqual(self.client.delete(detail).status_code, 404)
+
+    def test_catalogue_and_date_filter_pagination(self):
+        self.login(self.a)
+        self.assertEqual({x["code"] for x in self.client.get("/api/v1/species").data}, {"CAT", "DOG", "OTHER"})
+        catalogue = self.client.get("/api/v1/symptoms").data
+        symptom = next(x for x in catalogue if x["code"] == "DIARRHEA")
+        path = self.path + "/observations"
+        for timestamp in ("2025-01-01T23:30:00+03:00", "2025-01-02T00:30:00+03:00", "2025-01-02T00:30:00+03:00"):
+            result = self.client.post(path, {"observed_at": timestamp, "observations": [
+                {"category": symptom["category"], "symptom_code": symptom["code"]}
+            ]}, format="json")
+            self.assertEqual(result.status_code, 201, result.data)
+        params = {"from_date": "2025-01-02", "to_date": "2025-01-02", "limit": 1}
+        first = self.client.get(path, params).data
+        self.assertEqual(len(first["items"]), 1)
+        self.assertIsNotNone(first["next_cursor"])
+        second = self.client.get(path, {**params, "cursor": first["next_cursor"]}).data
+        self.assertEqual(len(second["items"]), 1)
+        self.assertNotEqual(first["items"][0]["id"], second["items"][0]["id"])
+        self.assertIsNone(second["next_cursor"])
+        self.assertEqual(self.client.get(path, {"from_date": "invalid"}).status_code, 400)
+        self.assertEqual(self.client.get(path, {"from_date": "2025-01-03", "to_date": "2025-01-02"}).status_code, 400)
+
+    def test_real_bearer_login_and_password_change_flow(self):
+        self.temp.set_password("Synthetic-Temp!872")
+        self.temp.save(update_fields=["password"])
+        Pet.objects.create(owner=self.temp, **self.payload)
+        login_url = "/api/v1/auth/login"
+        response = self.client.post(login_url, {"owner_id": "T-1", "password": "Synthetic-Temp!872"}, format="json")
+        self.assertEqual(response.status_code, 200, response.data)
+        self.client.credentials(HTTP_AUTHORIZATION="Bearer " + response.data["access_token"])
+        self.assertEqual(self.client.get("/api/v1/pets").status_code, 403)
+        response = self.client.post("/api/v1/auth/change-password", {
+            "current_password": "Synthetic-Temp!872", "new_password": "Synthetic-New!984z",
+            "new_password_confirmation": "Synthetic-New!984z"
+        }, format="json")
+        self.assertEqual(response.status_code, 204, response.data)
+        self.assertEqual(self.client.get("/api/v1/pets").status_code, 401)
+        self.client.credentials()
+        response = self.client.post(login_url, {"owner_id": "T-1", "password": "Synthetic-New!984z"}, format="json")
+        self.assertEqual(response.status_code, 200, response.data)
+        self.client.credentials(HTTP_AUTHORIZATION="Bearer " + response.data["access_token"])
+        pets = self.client.get("/api/v1/pets")
+        self.assertEqual(pets.status_code, 200, pets.data)
+        self.assertEqual([item["owner_id"] for item in pets.data["items"]], ["T-1"])
+        self.assertEqual(self.client.get(self.path).status_code, 404)
+        self.assertEqual(self.client.post("/api/v1/auth/logout").status_code, 204)
+        self.assertEqual(self.client.get("/api/v1/pets").status_code, 401)

@@ -61,6 +61,43 @@ class PetSerializer(StrictSerializer, serializers.ModelSerializer):
         return data
 
 
+class VetPetUpdateSerializer(PetSerializer):
+    clinical_status = serializers.ChoiceField(
+        choices=("ACTIVE", "DECEASED", "NO_LONGER_AT_CLINIC"), required=False
+    )
+    microchip_number = serializers.CharField(
+        max_length=255, required=False, allow_null=True
+    )
+
+    class Meta(PetSerializer.Meta):
+        read_only_fields = ("id", "archived_by_owner")
+
+    def validate(self, attrs):
+        pet = self.instance
+        species = attrs.get("species_code", pet.species_code)
+        stage = attrs.get("life_stage", pet.life_stage).strip().upper().replace(" ", "_")
+        if stage not in LIFE_STAGES[species]:
+            raise serializers.ValidationError({"life_stage": "Invalid life stage for species."})
+        if "life_stage" in attrs:
+            attrs["life_stage"] = stage
+        other = attrs.get("other_species_name", pet.other_species_name)
+        if species == "OTHER" and not other:
+            raise serializers.ValidationError({"other_species_name": "Required for OTHER species."})
+        if species != "OTHER":
+            attrs["other_species_name"] = ""
+        if attrs.get("date_of_birth", pet.date_of_birth) > timezone.localdate(timezone=CLINIC_TZ):
+            raise serializers.ValidationError({"date_of_birth": "Birth date cannot be in the future."})
+        status = attrs.get("microchip_status", pet.microchip_status)
+        number = attrs.get("microchip_number", pet.microchip_number)
+        if status == "YES" and not number:
+            raise serializers.ValidationError({"microchip_number": "Required when microchip_status is YES."})
+        if status == "NO":
+            if attrs.get("microchip_number"):
+                raise serializers.ValidationError({"microchip_number": "A number requires microchip_status YES."})
+            attrs["microchip_number"] = ""
+        return attrs
+
+
 class ObservationItemSerializer(StrictSerializer, serializers.Serializer):
     category = serializers.ChoiceField(choices=list(SYMPTOM_GROUPS))
     symptom_code = serializers.CharField(max_length=80)
@@ -88,13 +125,16 @@ class ObservationSerializer(StrictSerializer, serializers.ModelSerializer):
                   "normal_no_concerns", "notes", "created_at")
 
     def validate(self, attrs):
-        if attrs["observed_at"] > timezone.now():
+        previous = self.instance
+        observed_at = attrs.get("observed_at", previous.observed_at if previous else timezone.now())
+        if observed_at > timezone.now():
             raise serializers.ValidationError({"observed_at": "Observation time cannot be in the future."})
-        symptoms = attrs.get("observations", [])
-        normal = attrs.get("normal_no_concerns", False)
+        symptoms = attrs.get("observations", previous.observations if previous else [])
+        normal = attrs.get("normal_no_concerns", previous.normal_no_concerns if previous else False)
+        notes = attrs.get("notes", previous.notes if previous else "")
         if normal and symptoms:
             raise serializers.ValidationError({"observations": "Normal / No Concerns cannot include symptoms."})
-        if not (symptoms or normal or attrs.get("notes", "").strip()):
+        if not (symptoms or normal or notes.strip()):
             raise serializers.ValidationError({"notes": "Select a symptom, Normal / No Concerns, or enter a note."})
         return attrs
 

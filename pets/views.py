@@ -16,7 +16,8 @@ from accounts.views import _parse_limit
 from .catalogues import CLINIC_TZ, SPECIES, SYMPTOMS
 from .models import MedicalRecord, Observation, Pet
 from .permissions import PetAccessPermission
-from .serializers import MedicalRecordSerializer, ObservationSerializer, PetSerializer
+from .serializers import (MedicalRecordSerializer, ObservationSerializer, PetSerializer,
+                          VetPetUpdateSerializer)
 
 
 def accessible_pets(user):
@@ -146,6 +147,14 @@ class PetDetailView(ProtectedView):
         return Response(PetSerializer(get_pet(request.user, pet_id)).data)
 
 
+    def patch(self, request, pet_id):
+        pet = get_pet(request.user, pet_id)
+        serializer = VetPetUpdateSerializer(pet, data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        return Response(serializer.data)
+
+
 class ObservationListView(ProtectedView):
     write_roles = (User.Role.OWNER,)
 
@@ -160,6 +169,36 @@ class ObservationListView(ProtectedView):
         serializer.is_valid(raise_exception=True)
         serializer.save(pet=pet, creator=request.user)
         return Response(serializer.data, status=status.HTTP_201_CREATED)
+
+
+class ObservationDetailView(ProtectedView):
+    read_roles = ()
+    write_roles = (User.Role.OWNER,)
+
+    def get_observation(self, request, pet_id, observation_id):
+        pet = get_pet(request.user, pet_id)
+        try:
+            key = uuid.UUID(str(observation_id))
+        except (TypeError, ValueError, AttributeError):
+            raise NotFound()
+        entry = Observation.objects.filter(
+            pk=key, pet=pet, creator=request.user
+        ).select_related("creator").first()
+        if entry is None:
+            raise NotFound()
+        return entry
+
+    def patch(self, request, pet_id, observation_id):
+        entry = self.get_observation(request, pet_id, observation_id)
+        serializer = ObservationSerializer(entry, data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        return Response(serializer.data)
+
+    def delete(self, request, pet_id, observation_id):
+        entry = self.get_observation(request, pet_id, observation_id)
+        entry.delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 class MedicalRecordListView(ProtectedView):
