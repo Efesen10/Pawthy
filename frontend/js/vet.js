@@ -1532,80 +1532,87 @@ if (petPhotoForm) {
 const editClinicalForm = document.getElementById("editClinicalForm");
 
 if (editClinicalForm) {
+    const field = id => document.getElementById(id);
+    const modal = field("editClinicalModal");
+    const error = field("editClinicalError");
+    const save = field("saveEditClinicalButton");
+    const button = field("editClinicalButton");
 
-    const editModal = document.getElementById("editClinicalModal");
-    const detailsModal = document.getElementById("clinicalDetailsModal");
-    const editDate = document.getElementById("editVisitDate");
-    const editError = document.getElementById("editClinicalError");
+    const fields = {
+        editVisitDate: "visit_date",
+        editVisitType: "visit_type",
+        editClinicalReason: "reason_for_visit",
+        editClinicalFindings: "clinical_findings",
+        editClinicalDiagnosis: "diagnosis",
+        editClinicalTreatment: "treatment",
+        editClinicalMedication: "prescribed_medication",
+        editClinicalNotes: "additional_clinical_notes"
+    };
 
-    const now = new Date();
-    const localDate = new Date(
-        now.getTime() - now.getTimezoneOffset() * 60000
-    );
+    let selectedRecord = null;
 
-    editDate.max = localDate.toISOString().split("T")[0];
+    button.addEventListener("click", () => {
+        selectedRecord = button.selectedRecord;
+        if (!selectedRecord) return;
 
-    document.getElementById("editClinicalButton")
-        .addEventListener("click", () => {
+        editClinicalForm.reset();
+        error.textContent = "";
 
-            editError.textContent = "";
+        field("editClinicalRecordId").value = selectedRecord.id;
+        field("editClinicalPet").value = selectedRecord.petName;
 
-            const fields = {
-                editClinicalRecordId: "clinicalDetailId",
-                editClinicalPet: "clinicalDetailPet",
-                editVisitDate: "clinicalDetailDate",
-                editClinicalDiagnosis: "clinicalDetailDiagnosis",
-                editClinicalTreatment: "clinicalDetailTreatment",
-                editClinicalMedication: "clinicalDetailMedication",
-                editClinicalNotes: "clinicalDetailNotes"
-            };
-
-            Object.entries(fields).forEach(([target, source]) => {
-
-                const value = document.getElementById(source)
-                    .textContent.trim();
-
-                document.getElementById(target).value =
-                    value === "—" ? "" : value;
-
-            });
-
-            const visitType = document
-                .getElementById("clinicalDetailType")
-                .textContent.trim();
-
-            const typeSelect = document.getElementById("editVisitType");
-
-            const matchingOption = Array.from(typeSelect.options)
-                .find(option =>
-                    option.value === visitType ||
-                    option.textContent.trim() === visitType
-                );
-
-            typeSelect.value = matchingOption
-                ? matchingOption.value
-                : "";
-
-            detailsModal.close();
-            editModal.showModal();
-
+        Object.entries(fields).forEach(([id, key]) => {
+            field(id).value = selectedRecord[key] ?? "";
         });
 
-    document.getElementById("cancelEditClinicalButton")
-        .addEventListener("click", () => {
-            editModal.close();
-        });
+        const now = new Date();
+        field("editVisitDate").max = new Date(
+            now.getTime() - now.getTimezoneOffset() * 60000
+        ).toISOString().split("T")[0];
 
-    editClinicalForm.addEventListener("submit", event => {
-
-        event.preventDefault();
-
-        editError.textContent =
-            "Backend integration is pending.";
-
+        save.disabled = false;
+        field("clinicalDetailsModal").close();
+        modal.showModal();
     });
 
+    field("cancelEditClinicalButton").addEventListener("click", () => {
+        modal.close();
+    });
+
+    editClinicalForm.addEventListener("submit", async event => {
+        event.preventDefault();
+        if (!selectedRecord) return;
+
+        error.textContent = "";
+        save.disabled = true;
+
+        const payload = {};
+
+        Object.entries(fields).forEach(([id, key]) => {
+            payload[key] = field(id).value;
+        });
+
+        try {
+            await apiRequest(
+                `/pets/${encodeURIComponent(selectedRecord.pet_id)}/medical-records/${encodeURIComponent(selectedRecord.id)}`,
+                {
+                    method: "PATCH",
+                    body: JSON.stringify(payload)
+                }
+            );
+
+            modal.close();
+            alert("Clinical record updated successfully.");
+            window.location.reload();
+
+        } catch (err) {
+            error.textContent = err.message;
+        } finally {
+            save.disabled = false;
+        }
+    });
 }
+
 // Weekly Working Hours and Clinic Contact
 
 const workingHoursForm = document.getElementById("workingHoursForm");
@@ -2285,7 +2292,10 @@ if (clinicalTable) {
             field(id).textContent = value || "—";
         });
 
-        field("editClinicalButton").disabled = true;
+
+        field("editClinicalButton").selectedRecord = record;
+        field("editClinicalButton").disabled = false;
+
         field("clinicalDetailsModal").showModal();
     }
 
