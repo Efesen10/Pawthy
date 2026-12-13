@@ -75,6 +75,10 @@ def problem_exception_handler(exc, context):
         status_code, code = 409, "EMAIL_ALREADY_EXISTS"
         title = "Email already exists"
         detail = str(exc.detail)
+    elif exc.status_code == 409:
+        status_code, code = 409, str(getattr(exc.detail, "code", "conflict")).upper()
+        title = "Conflict"
+        detail = str(exc.detail)
     else:
         status_code, code = exc.status_code, "BAD_REQUEST"
         title = "Bad request"

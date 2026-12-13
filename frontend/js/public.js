@@ -28,11 +28,12 @@ function formatDateISO(date) {
 }
 
 function formatTime(iso) {
-  return new Date(iso).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
+  return new Date(iso).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit", timeZone:"Europe/Istanbul" });
 }
 
 function formatDayLabel(iso) {
   return new Date(iso).toLocaleDateString("en-GB", {
+    timeZone:"Europe/Istanbul",
     weekday: "short",
     day: "2-digit",
     month: "short",
@@ -63,11 +64,14 @@ async function loadAvailability() {
 
   const fromStr = formatDateISO(fromDate);
   const toStr = formatDateISO(toDate);
+  const endExclusive = new Date(toDate);
+  endExclusive.setDate(endExclusive.getDate() + 1);
+  const params = new URLSearchParams({view:"week", from:fromStr+"T00:00:00+03:00", to:formatDateISO(endExclusive)+"T00:00:00+03:00"});
   label.textContent = `${fromStr} — ${toStr}`;
 
   try {
     const data = await apiFetch(
-      `/availability/calendar?view=week&from=${fromStr}&to=${toStr}`,
+      `/availability/calendar?${params}`,
       { auth: false }
     );
     const intervals = data.intervals || [];
@@ -91,7 +95,7 @@ async function loadAvailability() {
               <span class="badge ${badgeClass}">${slot.status}</span>
             </div>
             <div style="font-size:0.88rem; color:var(--muted);">
-              ${formatTime(slot.starts_at)} – ${formatTime(slot.ends_at)}
+              ${formatDayLabel(slot.starts_at)} ${formatTime(slot.starts_at)} – ${formatDayLabel(slot.ends_at)} ${formatTime(slot.ends_at)}
             </div>
           </div>
         `;

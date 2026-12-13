@@ -82,3 +82,11 @@ class ReminderListView(ProtectedView):
             raise ParseError("Invalid status.")
         qs = qs.filter(reminder_filter(wanted, today))
         return page(qs, request, ReminderSerializer, "reminder_due_date")
+
+
+class VaccineCatalogueView(ProtectedView):
+    def get(self, request, species_code):
+        if species_code not in ("CAT", "DOG", "OTHER"):
+            raise NotFound()
+        names = ["Rabies vaccine"] if species_code in ("CAT", "DOG") else []
+        return Response([{"name": name, "species_code": species_code} for name in names])

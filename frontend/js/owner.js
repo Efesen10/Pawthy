@@ -14,6 +14,21 @@ const alertBox = document.getElementById("dash-alert");
 let pets = [];
 let selectedPet = null;
 
+const escapeHtml = value => String(value ?? "").replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
+async function allItems(path) {
+  let cursor = null;
+  const items = [];
+  do {
+    const separator = path.includes("?") ? "&" : "?";
+    const page = await apiFetch(path + separator + "limit=100" + (cursor ? "&cursor=" + encodeURIComponent(cursor) : ""));
+    if (Array.isArray(page)) return page;
+    items.push(...page.items);
+    cursor = page.next_cursor;
+  } while (cursor);
+  return items;
+}
+
+
 function getSpeciesAvatarSvg(speciesCode, size = 18) {
   const code = (speciesCode || "").toUpperCase();
   if (code === "CAT") {
@@ -60,8 +75,7 @@ async function loadPets() {
   const pillsContainer = document.getElementById("pet-pills");
 
   try {
-    const data = await apiFetch(`/pets?include_archived=${includeArchived}`);
-    pets = Array.isArray(data) ? data : data.items || data.pets || [];
+    pets = await allItems(`/pets?include_archived=${includeArchived}`);
 
     if (pets.length === 0) {
       pillsContainer.innerHTML = "";
@@ -90,12 +104,12 @@ function renderPetPills() {
   pillsContainer.innerHTML = pets
     .map((pet) => {
       const isActive = selectedPet && pet.id === selectedPet.id;
-      const isArchived = pet.status === "ARCHIVED" || pet.is_archived;
+      const isArchived = pet.archived_by_owner;
       return `
         <button type="button"
           class="pet-pill ${isActive ? "active" : ""} ${isArchived ? "archived" : ""}"
           data-pet-id="${pet.id}">
-          <span class="pet-avatar-sm">${getSpeciesAvatarSvg(pet.species_code, 16)}</span><span>${pet.name} ${isArchived ? "(Archived)" : ""}</span>
+          <span class="pet-avatar-sm">${getSpeciesAvatarSvg(pet.species_code, 16)}</span><span>${escapeHtml(pet.name)} ${isArchived ? "(Archived)" : ""}</span>
         </button>
       `;
     })
@@ -116,8 +130,6 @@ async function loadAllSelectedPetData() {
   if (!selectedPet) return;
   renderPetProfile();
   await Promise.all([
-    loadPersonalDetails(),
-    loadPetPhotos(),
     loadObservations(),
     loadMedicalRecords(),
     loadVaccinations(),
@@ -126,7 +138,7 @@ async function loadAllSelectedPetData() {
 
 function renderPetProfile() {
   const p = selectedPet;
-  const isArchived = p.status === "ARCHIVED" || p.is_archived;
+  const isArchived = p.archived_by_owner;
 
   document.getElementById("pet-title-name").textContent = p.name;
   const avatarLg = document.getElementById("pet-avatar-lg");
@@ -134,7 +146,7 @@ function renderPetProfile() {
   const subBreed = document.getElementById("pet-subtitle-breed");
   if (subBreed) subBreed.textContent = [p.species_code, p.breed].filter(Boolean).join(" ? ");
   const badge = document.getElementById("pet-status-badge");
-  badge.textContent = isArchived ? "ARCHIVED" : "ACTIVE";
+  badge.textContent = isArchived ? "ARCHIVED" : p.clinical_status || "—";
   badge.className = `badge ${isArchived ? "badge-warning" : "badge-success"}`;
 
   document.getElementById("pet-species").textContent =
@@ -145,14 +157,16 @@ function renderPetProfile() {
   document.getElementById("pet-sex").textContent = p.sex || "—";
 
   const accuracyTag = p.birth_date_accuracy === "ESTIMATED" ? " (Estimated)" : "";
-  document.getElementById("pet-birth").textContent = p.birth_date
-    ? `${p.birth_date}${accuracyTag}`
+  document.getElementById("pet-birth").textContent = p.date_of_birth
+    ? `${p.date_of_birth}${accuracyTag}`
     : "—";
 
   document.getElementById("pet-lifestage").textContent = p.life_stage || "—";
   document.getElementById("pet-microchip").textContent =
     p.microchip_status === "YES" ? p.microchip_number || "Yes" : "No";
 
+  document.getElementById("toggle-archive-btn").disabled = true;
+  document.getElementById("toggle-archive-btn").title = "Not available in this sprint";
   document.getElementById("toggle-archive-btn").textContent = isArchived
     ? "Restore Pet from Archive"
     : "Archive Pet";
@@ -160,7 +174,7 @@ function renderPetProfile() {
 
 document.getElementById("toggle-archive-btn").addEventListener("click", async () => {
   if (!selectedPet) return;
-  const isArchived = selectedPet.status === "ARCHIVED" || selectedPet.is_archived;
+  const isArchived = selectedPet.archived_by_owner;
   try {
     await apiFetch(`/pets/${selectedPet.id}/archive`, {
       method: "PATCH",
@@ -280,8 +294,8 @@ async function loadSymptoms() {
                 return `
                   <div>
                     <label class="symptom-check">
-                      <input type="checkbox" class="symptom-checkbox" value="${s.code}" data-is-other="${isOther}" />
-                      <span>${s.label || s.name || s.code}</span>
+                      <input type="checkbox" class="symptom-checkbox" value="${s.code}" data-category="${category}" data-is-other="${isOther}" />
+                      <span>${escapeHtml(s.display_name || s.code)}</span>
                     </label>
                     ${
                       isOther
@@ -342,7 +356,7 @@ document.getElementById("observation-form").addEventListener("submit", async (e)
   const observations = [];
   if (!normalNoConcerns) {
     document.querySelectorAll(".symptom-checkbox:checked").forEach((cb) => {
-      const entry = { symptom_code: cb.value };
+      const entry = { category: cb.dataset.category, symptom_code: cb.value };
       if (cb.dataset.isOther === "true") {
         const descInput = document.querySelector(`.other-desc-input[data-for-code="${cb.value}"]`);
         entry.custom_description = descInput ? descInput.value.trim() : "";
@@ -357,10 +371,11 @@ document.getElementById("observation-form").addEventListener("submit", async (e)
   }
 
   try {
+    if (!selectedPet) return;
     await apiFetch(`/pets/${selectedPet.id}/observations`, {
       method: "POST",
       body: {
-        observed_at: `${rawDate}:00+03:00`,
+        ...(rawDate ? {observed_at: new Date(rawDate).toISOString()} : {}),
         normal_no_concerns: normalNoConcerns,
         observations,
         ...(notes ? { notes } : {}),
@@ -387,8 +402,9 @@ document.getElementById("observation-form").addEventListener("submit", async (e)
 async function loadObservations() {
   const listEl = document.getElementById("observations-list");
   try {
-    const data = await apiFetch(`/pets/${selectedPet.id}/observations`);
-    const items = Array.isArray(data) ? data : data.items || data.observations || [];
+    const petId = selectedPet.id;
+    const items = await allItems(`/pets/${petId}/observations`);
+    if (selectedPet?.id !== petId) return;
 
     if (items.length === 0) {
       listEl.innerHTML = emptyStateHtml("No health observations logged yet.");
@@ -402,8 +418,8 @@ async function loadObservations() {
           : (obs.observations || [])
               .map(
                 (o) =>
-                  `<span class="badge badge-warning">${o.symptom_code}${
-                    o.custom_description ? `: ${o.custom_description}` : ""
+                  `<span class="badge badge-warning">${escapeHtml(o.symptom_code)}${
+                    o.custom_description ? `: ${escapeHtml(o.custom_description)}` : ""
                   }</span>`
               )
               .join(" ");
@@ -415,7 +431,7 @@ async function loadObservations() {
               <button type="button" class="btn btn-danger del-obs-btn" data-obs-id="${obs.id}" style="padding:4px 10px; font-size:0.8rem;">Delete</button>
             </div>
             <div style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:6px;">${tags}</div>
-            ${obs.notes ? `<p style="font-size:0.88rem; color:var(--muted);">${obs.notes}</p>` : ""}
+            ${obs.notes ? `<p style="font-size:0.88rem; color:var(--muted);">${escapeHtml(obs.notes)}</p>` : ""}
           </div>
         `;
       })
@@ -441,8 +457,9 @@ async function loadObservations() {
 async function loadMedicalRecords() {
   const listEl = document.getElementById("medical-records-list");
   try {
-    const data = await apiFetch(`/pets/${selectedPet.id}/medical-records`);
-    const records = Array.isArray(data) ? data : data.items || data.medical_records || [];
+    const petId = selectedPet.id;
+    const records = await allItems(`/pets/${petId}/medical-records`);
+    if (selectedPet?.id !== petId) return;
 
     listEl.innerHTML =
       records.length === 0
@@ -452,27 +469,30 @@ async function loadMedicalRecords() {
               (r) => `
               <div class="record-item">
                 <div class="record-header">
-                  <strong>${r.visit_date}</strong>
-                  <span class="badge badge-info">${r.visit_type}</span>
+                  <strong>${escapeHtml(r.visit_date)}</strong>
+                  <span class="badge badge-info">${escapeHtml(r.visit_type)}</span>
                 </div>
-                ${r.chief_complaint ? `<p><strong>Complaint:</strong> ${r.chief_complaint}</p>` : ""}
-                ${r.diagnosis ? `<p><strong>Diagnosis:</strong> ${r.diagnosis}</p>` : ""}
-                ${r.treatment ? `<p><strong>Treatment:</strong> ${r.treatment}</p>` : ""}
-                ${r.notes ? `<p style="color:var(--muted); font-size:0.88rem;">${r.notes}</p>` : ""}
+                ${r.reason_for_visit ? `<p><strong>Reason:</strong> ${escapeHtml(r.reason_for_visit)}</p>` : ""}
+                ${r.clinical_findings ? `<p><strong>Findings:</strong> ${escapeHtml(r.clinical_findings)}</p>` : ""}
+                ${r.diagnosis ? `<p><strong>Diagnosis:</strong> ${escapeHtml(r.diagnosis)}</p>` : ""}
+                ${r.treatment ? `<p><strong>Treatment:</strong> ${escapeHtml(r.treatment)}</p>` : ""}
+                ${r.prescribed_medication ? `<p><strong>Medication:</strong> ${escapeHtml(r.prescribed_medication)}</p>` : ""}
+                ${r.additional_clinical_notes ? `<p><strong>Notes:</strong> ${escapeHtml(r.additional_clinical_notes)}</p>` : ""}
               </div>
             `
             )
             .join("");
   } catch {
-    listEl.innerHTML = `<p style="color:var(--muted);">No medical records found.</p>`;
+    listEl.innerHTML = `<p style="color:var(--muted);">Could not load medical records.</p>`;
   }
 }
 
 async function loadVaccinations() {
   const histEl = document.getElementById("vaccine-history-list");
   try {
-    const data = await apiFetch(`/pets/${selectedPet.id}/vaccinations`);
-    const list = Array.isArray(data) ? data : data.items || data.vaccinations || [];
+    const petId = selectedPet.id;
+    const list = await allItems(`/pets/${petId}/vaccinations`);
+    if (selectedPet?.id !== petId) return;
 
     histEl.innerHTML =
       list.length === 0
@@ -482,25 +502,24 @@ async function loadVaccinations() {
               (v) => `
               <div class="record-item">
                 <div class="record-header">
-                  <strong>${v.vaccine_name}</strong>
-                  <span class="badge badge-success">${v.administration_date}</span>
+                  <strong>${escapeHtml(v.vaccine_name)}</strong>
+                  <span class="badge badge-success">${escapeHtml(v.administration_date)}</span>
                 </div>
-                ${v.next_due_date ? `<p style="font-size:0.86rem;">Next Due: <strong>${v.next_due_date}</strong></p>` : ""}
-                ${v.notes ? `<p style="font-size:0.85rem; color:var(--muted);">${v.notes}</p>` : ""}
+                ${v.next_due_date ? `<p style="font-size:0.86rem;">Next Due: <strong>${escapeHtml(v.next_due_date)}</strong></p>` : ""}
+                ${v.additional_notes ? `<p style="font-size:0.85rem; color:var(--muted);">${escapeHtml(v.additional_notes)}</p>` : ""}
               </div>
             `
             )
             .join("");
   } catch {
-    histEl.innerHTML = "";
+    histEl.textContent = "Could not load vaccination records.";
   }
 }
 
 async function loadVaccinationReminders() {
   const remEl = document.getElementById("vaccine-reminders-list");
   try {
-    const data = await apiFetch("/vaccination-reminders");
-    const reminders = Array.isArray(data) ? data : data.items || data.reminders || [];
+    const reminders = await allItems("/vaccination-reminders");
 
     remEl.innerHTML =
       reminders.length === 0
@@ -516,10 +535,10 @@ async function loadVaccinationReminders() {
               return `
                 <div class="record-item">
                   <div class="record-header">
-                    <strong>${rem.pet_name || ""} — ${rem.vaccine_name}</strong>
-                    <span class="badge ${badgeCls}">${rem.status}</span>
+                    <strong>${escapeHtml(rem.pet_name || "")} — ${escapeHtml(rem.vaccine_name)}</strong>
+                    <span class="badge ${badgeCls}">${escapeHtml(rem.status)}</span>
                   </div>
-                  <p style="font-size:0.88rem;">Due Date: <strong>${rem.due_date || rem.next_due_date}</strong></p>
+                  <p style="font-size:0.88rem;">Due Date: <strong>${escapeHtml(rem.due_date || rem.next_due_date)}</strong></p>
                 </div>
               `;
             })
@@ -532,8 +551,7 @@ async function loadVaccinationReminders() {
 async function loadAppointments() {
   const appEl = document.getElementById("appointments-list");
   try {
-    const data = await apiFetch("/appointments");
-    const apps = Array.isArray(data) ? data : data.items || data.appointments || [];
+    const apps = await allItems("/appointments");
 
     appEl.innerHTML =
       apps.length === 0
@@ -541,15 +559,15 @@ async function loadAppointments() {
         : apps
             .map((a) => {
               const badgeCls = a.status === "CANCELLED" ? "badge-danger" : "badge-success";
-              const petNames = (a.pets || []).map((p) => p.name || p.id).join(", ");
+              const petNames = (a.pets || []).map((p) => p.pet_name || p.pet_id).join(", ");
               return `
                 <div class="record-item">
                   <div class="record-header">
                     <strong>${new Date(a.starts_at).toLocaleString("tr-TR")}</strong>
-                    <span class="badge ${badgeCls}">${a.status}</span>
+                    <span class="badge ${badgeCls}">${escapeHtml(a.status)}</span>
                   </div>
-                  ${petNames ? `<p style="font-size:0.88rem;">Pets: ${petNames}</p>` : ""}
-                  ${a.reason ? `<p style="font-size:0.86rem; color:var(--muted);">${a.reason}</p>` : ""}
+                  ${petNames ? `<p style="font-size:0.88rem;">Pets: ${escapeHtml(petNames)}</p>` : ""}
+                  ${a.visit_reason ? `<p style="font-size:0.86rem; color:var(--muted);">${escapeHtml(a.visit_reason)}</p>` : ""}
                 </div>
               `;
             })
@@ -559,6 +577,13 @@ async function loadAppointments() {
   }
 }
 
+for (const formId of ["personal-details-form", "photo-upload-form"]) {
+  const form = document.getElementById(formId);
+  for (const control of form.elements) control.disabled = true;
+  const message = document.createElement("p");
+  message.textContent = "Not implemented in this sprint.";
+  form.appendChild(message);
+}
 setDefaultObservedAt();
 await Promise.all([
   loadSymptoms(),
