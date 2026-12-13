@@ -142,7 +142,14 @@
                 placeholder="Enter additional notes..."
             ></textarea>
 
-            <p id="createVaccinationError" role="alert"></p>
+            <label for="previousVaccination">
+        Previous Vaccination (Optional)
+    </label>
+    <select id="previousVaccination">
+        <option value="">No previous vaccination</option>
+    </select>
+
+    <p id="createVaccinationError" role="alert"></p>
 
             <div class="modal-actions">
                 <button type="button" id="cancelVaccinationButton">
@@ -184,7 +191,11 @@
 
         </div>
 
-        <button id="closeVaccinationDetails">
+        <button type="button" id="editVaccinationButton">
+        Edit Vaccination
+    </button>
+
+    <button id="closeVaccinationDetails">
             Close
         </button>
 

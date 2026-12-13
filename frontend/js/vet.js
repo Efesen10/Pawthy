@@ -761,123 +761,340 @@ function p1Option(select, value, text, selected = false) {
 const vaccinationForm = document.getElementById("createVaccinationForm");
 
 if (vaccinationForm) {
-    const modal = p1Field("createVaccinationModal");
-    const petSelect = p1Field("vaccinationPet");
-    const vaccine = p1Field("vaccineSelection");
-    const manual = p1Field("manualVaccineName");
-    const manualGroup = p1Field("manualVaccineGroup");
-    const administered = p1Field("administrationDate");
-    const due = p1Field("nextDueDate");
-    const notes = p1Field("vaccinationNotes");
-    const error = p1Field("createVaccinationError");
-    const save = p1Field("saveVaccinationButton");
-    const table = p1Field("vaccinationsTableBody");
-    const message = p1Field("vaccinationsMessage");
-    let pets = [], records = [], editing = null, previous = null;
-    const today = () => p1Date(new Date());
-    p1Field("vaccinationSearch").disabled = false;
-    p1Field("createVaccinationButton").disabled = true;
-    function toggleManual() {
-        manualGroup.hidden = vaccine.value !== "manual";
-        manual.required = !manualGroup.hidden;
+    const field = id => document.getElementById(id);
+    const modal = field("createVaccinationModal");
+    const pet = field("vaccinationPet");
+    const selection = field("vaccineSelection");
+    const manual = field("manualVaccineName");
+    const date = field("administrationDate");
+    const due = field("nextDueDate");
+    const error = field("createVaccinationError");
+    const save = field("saveVaccinationButton");
+    const search = field("vaccinationSearch");
+    const table = field("vaccinationsTableBody");
+    const message = field("vaccinationsMessage");
+
+    let pets = [];
+    let records = [];
+    let editing = null;
+    let selectedRecord = null;
+
+    const previous = field("previousVaccination");
+
+    function loadPrevious() {
+        previous.replaceChildren(
+            new Option("No previous vaccination", "")
+        );
+
+        records.filter(r =>
+            r.pet_id === pet.value &&
+            (!editing || r.id !== editing.id)
+        ).forEach(r => {
+            previous.add(new Option(
+                r.vaccine_name + " - " + r.administration_date,
+                r.id
+            ));
+        });
     }
+
+    let catalogueRequest = 0;
+
     async function loadCatalogue() {
-        vaccine.replaceChildren();
-        p1Option(vaccine, "", "Select a vaccine");
-        p1Option(vaccine, "manual", "Enter vaccine manually");
-        const pet = pets.find(p => p.id === petSelect.value);
-        if (pet) {
-            try {
-                const names = await apiRequest("/species/" + encodeURIComponent(pet.species_code) + "/vaccines");
-                if (petSelect.value === pet.id) names.forEach(v => p1Option(vaccine, v.name, v.name));
-            } catch (err) {
-                error.textContent = "Catalogue unavailable; manual vaccine name is allowed.";
+        const request = ++catalogueRequest;
+        const currentPet = pets.find(p => p.id === pet.value);
+
+        selection.replaceChildren(
+            new Option("Enter vaccine manually", "manual")
+        );
+        selection.value = "manual";
+        selection.dispatchEvent(new Event("change"));
+
+        if (!currentPet) return;
+
+        try {
+            const names = await apiRequest(
+                "/species/" +
+                encodeURIComponent(currentPet.species_code) +
+                "/vaccines"
+            );
+
+            if (request !== catalogueRequest ||
+                pet.value !== currentPet.id) return;
+
+            names.forEach(v => {
+                selection.add(new Option(v.name, v.name));
+            });
+        } catch (err) {
+            if (request === catalogueRequest) {
+                error.textContent =
+                    "Catalogue unavailable. Manual entry is allowed.";
             }
         }
-        toggleManual();
     }
-    function render() {
-        const query = p1Field("vaccinationSearch").value.toLowerCase();
-        table.replaceChildren();
-        const filtered = records.filter(v => [v.id, v.pet_name, v.vaccine_name].join(" ").toLowerCase().includes(query));
-        filtered.forEach(v => {
-            const row = table.insertRow();
-            [v.id, v.pet_name, v.vaccine_name, v.administration_date, v.next_due_date].forEach(x => p1Cell(row, x));
-            const cell = row.insertCell();
-            p1Button(cell, "Details", () => {
-                const values = {Id: v.id, Pet: v.pet_name, Name: v.vaccine_name, Date: v.administration_date,
-                    Due: v.next_due_date, Notes: v.additional_notes};
-                Object.entries(values).forEach(([k, x]) => p1Field("vaccinationDetail" + k).textContent = x || "—");
-                p1Field("vaccinationDetailsModal").showModal();
-            });
-            p1Button(cell, "Edit", () => open(v));
-        });
-        message.textContent = filtered.length ? "" : "No vaccination records.";
+
+    pet.addEventListener("change", () => {
+        loadPrevious();
+        loadCatalogue();
+    });
+
+    async function fetchAll(path) {
+        let items = [];
+        let cursor = null;
+        do {
+            const result = await apiRequest(
+                path + "?limit=100" +
+                (cursor ? "&cursor=" + encodeURIComponent(cursor) : "")
+            );
+            items.push(...result.items);
+            cursor = result.next_cursor;
+        } while (cursor);
+        return items;
     }
-    async function load() {
-        message.textContent = "Loading vaccination records…";
-        try {
-            pets = await p1All("/pets", { include_archived: "true" });
-            const groups = await Promise.all(pets.map(async p => (await p1All("/pets/" + p.id + "/vaccinations")).map(v => ({...v, pet_name:p.name}))));
-            records = groups.flat().sort((a,b) => b.administration_date.localeCompare(a.administration_date));
-            render();
-            p1Field("createVaccinationButton").disabled = false;
-        } catch (err) { message.textContent = err.message || "Could not load vaccinations."; }
+
+    function today() {
+        return new Intl.DateTimeFormat("sv-SE", {
+            timeZone: "Europe/Istanbul"
+        }).format(new Date());
     }
-    async function open(v = null, prior = null) {
-        editing = v;
-        previous = prior;
+
+    function updateDueDate() {
+        if (!date.value) {
+            due.removeAttribute("min");
+            return;
+        }
+        const d = new Date(date.value + "T00:00:00Z");
+        d.setUTCDate(d.getUTCDate() + 1);
+        due.min = d.toISOString().split("T")[0];
+        if (due.value && due.value < due.min) due.value = "";
+    }
+
+    date.addEventListener("change", updateDueDate);
+
+    selection.addEventListener("change", () => {
+        field("manualVaccineGroup").hidden =
+            selection.value !== "manual";
+        manual.required = selection.value === "manual";
+    });
+
+    field("createVaccinationButton").addEventListener("click", () => {
+        editing = null;
         vaccinationForm.reset();
+        modal.querySelector("h2").textContent = "Add Vaccination";
+        save.textContent = "Save Vaccination";
         error.textContent = "";
-        administered.max = today();
-        administered.value = v?.administration_date || today();
-        due.value = v?.next_due_date || "";
-        due.min = administered.value;
-        notes.value = v?.additional_notes || "";
-        petSelect.replaceChildren();
-        p1Option(petSelect, "", "Select a pet");
-        const fixed = v || prior;
-        pets.filter(p => fixed ? p.id === fixed.pet_id : p.clinical_status === "ACTIVE").forEach(p => p1Option(petSelect,p.id,p.name,p.id === fixed?.pet_id));
-        petSelect.disabled = !!fixed;
-        save.disabled = true;
+        date.max = today();
+        date.value = today();
+        updateDueDate();
+
+        pet.replaceChildren(new Option("Select a pet", ""));
+        pets.forEach(p => {
+            pet.add(new Option(p.name + " (" + p.owner_id + ")", p.id));
+        });
+
+        loadCatalogue();
+        pet.disabled = !pets.length;
+        selection.value = "manual";
+        field("manualVaccineGroup").hidden = false;
+        manual.required = true;
+        save.disabled = !pets.length;
+        loadPrevious();
         modal.showModal();
-        await loadCatalogue();
-        if (v || prior) { vaccine.value = "manual"; manual.value = (v || prior).vaccine_name; toggleManual(); }
-        save.disabled = false;
-    }
-    p1Field("createVaccinationButton").addEventListener("click", () => open());
-    p1Field("cancelVaccinationButton").addEventListener("click", () => modal.close());
-    p1Field("closeVaccinationDetails").addEventListener("click", () => p1Field("vaccinationDetailsModal").close());
-    p1Field("vaccinationSearch").addEventListener("input", render);
-    petSelect.addEventListener("change", loadCatalogue);
-    vaccine.addEventListener("change", toggleManual);
-    administered.addEventListener("change", () => { due.min = administered.value; });
+    });
+
+    field("cancelVaccinationButton").addEventListener("click", () => {
+        modal.close();
+    });
+
+    field("closeVaccinationDetails").addEventListener("click", () => {
+        field("vaccinationDetailsModal").close();
+    });
+
+    field("editVaccinationButton").addEventListener("click", () => {
+        const record = selectedRecord;
+        if (!record) return;
+
+        field("vaccinationDetailsModal").close();
+        field("createVaccinationButton").click();
+
+        editing = record;
+        modal.querySelector("h2").textContent = "Edit Vaccination";
+        save.textContent = "Save Changes";
+
+        pet.value = record.pet_id;
+        loadCatalogue();
+        pet.disabled = true;
+        manual.value = record.vaccine_name;
+        date.value = record.administration_date;
+        updateDueDate();
+        due.value = record.next_due_date || "";
+        field("vaccinationNotes").value =
+            record.additional_notes || "";
+
+        loadPrevious();
+        previous.value = record.previous_vaccination_id || "";
+    });
+
     vaccinationForm.addEventListener("submit", async event => {
         event.preventDefault();
-        if (!petSelect.value || !vaccinationForm.reportValidity()) return;
+        error.textContent = "";
         save.disabled = true;
+
+        const payload = {
+            vaccine_name: selection.value === "manual"
+                ? manual.value.trim() : selection.value,
+            administration_date: date.value,
+            next_due_date: due.value || null,
+            additional_notes: field("vaccinationNotes").value.trim()
+        };
+
+        if (previous.value &&
+            (!editing || previous.value !== editing.previous_vaccination_id)) {
+            payload.previous_vaccination_id = previous.value;
+        }
+
+        if (editing &&
+            payload.next_due_date === (editing.next_due_date || null)) {
+            delete payload.next_due_date;
+        }
+
+        if (editing && editing.previous_vaccination_id &&
+            !previous.value) {
+            error.textContent = "Existing vaccination links cannot be removed.";
+            save.disabled = false;
+            return;
+        }
+
         try {
-            const body = { vaccine_name: vaccine.value === "manual" ? manual.value.trim() : vaccine.value,
-                administration_date: administered.value, next_due_date: due.value || null, additional_notes: notes.value };
-            if (editing && body.next_due_date === (editing.next_due_date || null)) delete body.next_due_date;
-            if (previous) body.previous_vaccination_id = previous.id;
-            await apiRequest("/pets/" + petSelect.value + "/vaccinations" + (editing ? "/" + editing.id : ""),
-                { method: editing ? "PATCH" : "POST", body: JSON.stringify(body) });
+            await apiRequest(
+                "/pets/" + encodeURIComponent(pet.value) + "/vaccinations" +
+                (editing ? "/" + encodeURIComponent(editing.id) : ""),
+                {
+                    method: editing ? "PATCH" : "POST",
+                    body: JSON.stringify(payload)
+                }
+            );
             modal.close();
-            await load();
-        } catch (err) { error.textContent = err.message; }
-        finally { save.disabled = false; }
+            alert("Vaccination saved successfully.");
+            await initialize();
+        } catch (err) {
+            error.textContent = err.message;
+        } finally {
+            save.disabled = false;
+        }
     });
-    (async()=>{
-        await load();
-        const query = new URLSearchParams(window.location.search);
-        if (query.get("previous")) {
-            const prior=records.find(v=>v.id===query.get("previous") && v.pet_id===query.get("pet"));
-            if (prior) await open(null,prior);
-            else message.textContent="Previous vaccination not found.";
-        } else if (query.get("create")==="1" && !p1Field("createVaccinationButton").disabled) await open();
-    })();
+
+    function showDetails(record) {
+        selectedRecord = record;
+        const details = {
+            vaccinationDetailId: record.id,
+            vaccinationDetailPet: record.petName,
+            vaccinationDetailName: record.vaccine_name,
+            vaccinationDetailDate: record.administration_date,
+            vaccinationDetailDue: record.next_due_date,
+            vaccinationDetailNotes: record.additional_notes
+        };
+
+        Object.entries(details).forEach(([id, value]) => {
+            field(id).textContent = value || "—";
+        });
+
+        field("vaccinationDetailsModal").showModal();
+    }
+
+    function render() {
+        table.replaceChildren();
+        const query = search.value.trim().toLowerCase();
+
+        const filtered = records.filter(r =>
+            [r.id, r.petName, r.vaccine_name,
+             r.administration_date, r.next_due_date]
+                .some(v => String(v || "").toLowerCase().includes(query))
+        );
+
+        filtered.forEach(record => {
+            const row = table.insertRow();
+
+            [record.id, record.petName, record.vaccine_name,
+             record.administration_date, record.next_due_date]
+                .forEach(value => {
+                    row.insertCell().textContent = value || "—";
+                });
+
+            const button = document.createElement("button");
+            button.type = "button";
+            button.textContent = "View Details";
+            button.addEventListener("click", () => showDetails(record));
+            row.insertCell().appendChild(button);
+        });
+
+        message.textContent = filtered.length
+            ? filtered.length + " vaccination record(s)."
+            : "No vaccination records found.";
+    }
+
+    search.addEventListener("input", render);
+
+    async function initialize() {
+        message.textContent = "Loading vaccination records...";
+        search.disabled = true;
+        field("createVaccinationButton").disabled = true;
+
+        try {
+            pets = await fetchAll("/pets");
+            records = [];
+
+            for (const p of pets) {
+                const items = await fetchAll(
+                    "/pets/" + encodeURIComponent(p.id) + "/vaccinations"
+                );
+                records.push(...items.map(r => ({
+                    ...r, petName: p.name
+                })));
+            }
+
+            records.sort((a, b) =>
+                b.administration_date.localeCompare(a.administration_date)
+            );
+
+            search.disabled = false;
+            field("createVaccinationButton").disabled = false;
+            render();
+
+            const params = new URLSearchParams(window.location.search);
+            const previousId = params.get("previous");
+
+            if (previousId) {
+                const record = records.find(r =>
+                    r.id === previousId &&
+                    r.pet_id === params.get("pet")
+                );
+
+                if (record) {
+                    field("createVaccinationButton").click();
+                    pet.value = record.pet_id;
+                    loadCatalogue();
+                    manual.value = record.vaccine_name;
+                    loadPrevious();
+                    previous.value = record.id;
+                }
+
+                params.delete("previous");
+                params.delete("pet");
+                history.replaceState(
+                    null, "",
+                    window.location.pathname +
+                    (params.size ? "?" + params.toString() : "")
+                );
+            }
+        } catch (err) {
+            table.replaceChildren();
+            message.textContent = "Unable to load records: " + err.message;
+        }
+    }
+
+    initialize();
 }
+
 const availabilityForm = document.getElementById("availabilityForm");
 
 if (availabilityForm) {
@@ -1003,6 +1220,10 @@ if (availabilityForm) {
                 const end = new Date(start.getTime() + 3600000);
                 const statuses = [...new Set(data.intervals.filter(i => new Date(i.starts_at) < end && new Date(i.ends_at) > start).map(i => i.status))];
                 button.textContent = statuses.join("/") || "CLOSED";
+                button.dataset.status = statuses.length === 1
+                    ? statuses[0]
+                    : statuses.length ? "MIXED" : "CLOSED";
+
 
                 button.setAttribute(
                     "aria-label",
@@ -1019,7 +1240,12 @@ if (availabilityForm) {
                 });
 
                 cell.appendChild(button);
-                if (hour < 23) p1Button(cell, "Appointment", () => {
+
+                if (hour < 23 &&
+                    statuses.length === 1 &&
+                    statuses[0] === "AVAILABLE")
+                    p1Button(cell, "Appointment", () => {
+
                     window.location.href = "vet-appointments.html?" + new URLSearchParams({date:formatDate(day),start:String(hour).padStart(2,"0")+":00"});
                 });
             });
@@ -1694,90 +1920,87 @@ if (petPhotoForm) {
 const editClinicalForm = document.getElementById("editClinicalForm");
 
 if (editClinicalForm) {
+    const field = id => document.getElementById(id);
+    const modal = field("editClinicalModal");
+    const error = field("editClinicalError");
+    const save = field("saveEditClinicalButton");
+    const button = field("editClinicalButton");
 
-    const editModal = document.getElementById("editClinicalModal");
-    const detailsModal = document.getElementById("clinicalDetailsModal");
-    const editDate = document.getElementById("editVisitDate");
-    const editError = document.getElementById("editClinicalError");
+    const fields = {
+        editVisitDate: "visit_date",
+        editVisitType: "visit_type",
+        editClinicalReason: "reason_for_visit",
+        editClinicalFindings: "clinical_findings",
+        editClinicalDiagnosis: "diagnosis",
+        editClinicalTreatment: "treatment",
+        editClinicalMedication: "prescribed_medication",
+        editClinicalNotes: "additional_clinical_notes"
+    };
 
-    const now = new Date();
-    const localDate = new Date(
-        now.getTime() - now.getTimezoneOffset() * 60000
-    );
+    let selectedRecord = null;
 
-    editDate.max = localDate.toISOString().split("T")[0];
+    button.addEventListener("click", () => {
+        selectedRecord = button.selectedRecord;
+        if (!selectedRecord) return;
 
-    document.getElementById("editClinicalButton")
-        .addEventListener("click", () => {
+        editClinicalForm.reset();
+        error.textContent = "";
 
-            editError.textContent = "";
+        field("editClinicalRecordId").value = selectedRecord.id;
+        field("editClinicalPet").value = selectedRecord.petName;
 
-            const fields = {
-                editClinicalRecordId: "clinicalDetailId",
-                editClinicalPet: "clinicalDetailPet",
-                editVisitDate: "clinicalDetailDate",
-                editClinicalDiagnosis: "clinicalDetailDiagnosis",
-                editClinicalTreatment: "clinicalDetailTreatment",
-                editClinicalMedication: "clinicalDetailMedication",
-                editClinicalNotes: "clinicalDetailNotes"
-            };
-
-            Object.entries(fields).forEach(([target, source]) => {
-
-                const value = document.getElementById(source)
-                    .textContent.trim();
-
-                document.getElementById(target).value =
-                    value === "—" ? "" : value;
-
-            });
-
-            const visitType = document
-                .getElementById("clinicalDetailType")
-                .textContent.trim();
-
-            const typeSelect = document.getElementById("editVisitType");
-
-            const matchingOption = Array.from(typeSelect.options)
-                .find(option =>
-                    option.value.toUpperCase() === visitType ||
-                    option.textContent.trim() === visitType
-                );
-
-            typeSelect.value = matchingOption
-                ? matchingOption.value
-                : "";
-
-            detailsModal.close();
-            editModal.showModal();
-
+        Object.entries(fields).forEach(([id, key]) => {
+            field(id).value = selectedRecord[key] ?? "";
         });
 
-    document.getElementById("cancelEditClinicalButton")
-        .addEventListener("click", () => {
-            editModal.close();
-        });
+        const now = new Date();
+        field("editVisitDate").max = new Date(
+            now.getTime() - now.getTimezoneOffset() * 60000
+        ).toISOString().split("T")[0];
+
+        save.disabled = false;
+        field("clinicalDetailsModal").close();
+        modal.showModal();
+    });
+
+    field("cancelEditClinicalButton").addEventListener("click", () => {
+        modal.close();
+    });
 
     editClinicalForm.addEventListener("submit", async event => {
         event.preventDefault();
-        const button=p1Field("saveEditClinicalButton");
-        button.disabled=true;
-        try {
-            const body={
-                visit_date:p1Field("editVisitDate").value,
-                visit_type:p1Field("editVisitType").value.toUpperCase(),
-                diagnosis:p1Field("editClinicalDiagnosis").value.trim(),
-                treatment:p1Field("editClinicalTreatment").value.trim(),
-                prescribed_medication:p1Field("editClinicalMedication").value.trim(),
-                additional_clinical_notes:p1Field("editClinicalNotes").value.trim()
-            };
-            await apiRequest("/pets/"+encodeURIComponent(detailsModal.dataset.petId)+"/medical-records/"+encodeURIComponent(p1Field("editClinicalRecordId").value),{method:"PATCH",body:JSON.stringify(body)});
-            editModal.close();window.location.reload();
-        } catch(err){editError.textContent=err.message;}
-        finally{button.disabled=false;}
-    });
+        if (!selectedRecord) return;
 
+        error.textContent = "";
+        save.disabled = true;
+
+        const payload = {};
+
+        Object.entries(fields).forEach(([id, key]) => {
+            payload[key] = field(id).value;
+        });
+
+        try {
+            await apiRequest(
+                `/pets/${encodeURIComponent(selectedRecord.pet_id)}/medical-records/${encodeURIComponent(selectedRecord.id)}`,
+                {
+                    method: "PATCH",
+                    body: JSON.stringify(payload)
+                }
+            );
+
+            modal.close();
+            alert("Clinical record updated successfully.");
+            window.location.reload();
+
+        } catch (err) {
+            error.textContent = err.message;
+        } finally {
+            save.disabled = false;
+        }
+    });
 }
+
 // Weekly Working Hours and Clinic Contact
 
 const workingHoursForm = document.getElementById("workingHoursForm");
@@ -1930,18 +2153,23 @@ if (workingHoursForm) {
 
 // Clinic Contact Number
 
+
 const clinicContactForm = document.getElementById("clinicContactForm");
 
 if (clinicContactForm) {
+    const field = id => document.getElementById(id);
+    const modal = field("clinicContactModal");
+    const phone = field("clinicPhoneInput");
+    const error = field("clinicContactError");
+    const save = field("saveClinicContactButton");
+    const display = field("clinicPhoneDisplay");
+    const edit = field("editClinicContactButton");
 
-    const modal = document.getElementById("clinicContactModal");
-    const phone = document.getElementById("clinicPhoneInput");
-    const error = document.getElementById("clinicContactError");
+    let contact = {};
+    let saving = false;
 
     function validateClinicPhone() {
-
         const normalized = phone.value.replace(/[\s()-]/g, "");
-
         const valid = /^\+?\d{7,15}$/.test(normalized);
 
         phone.setCustomValidity(
@@ -1954,58 +2182,66 @@ if (clinicContactForm) {
             ? ""
             : "Please enter a valid phone number.";
 
+        save.disabled = !valid || saving;
         return valid;
-
     }
 
-    document.getElementById("editClinicContactButton")
-        .addEventListener("click", () => {
+    async function loadContact() {
+        edit.disabled = true;
 
-            const currentPhone = document
-                .getElementById("clinicPhoneDisplay")
-                .textContent.trim();
+        try {
+            contact = await apiRequest("/clinic/contact");
+            display.textContent = contact.phone_number || "—";
+            edit.disabled = false;
+        } catch (err) {
+            display.textContent = "Unable to load clinic contact.";
+        }
+    }
 
-            phone.value = currentPhone === "—"
-                ? ""
-                : currentPhone;
-
-            phone.setCustomValidity("");
-            error.textContent = "";
-
-            modal.showModal();
-
-        });
+    edit.addEventListener("click", () => {
+        phone.value = contact.phone_number || "";
+        error.textContent = "";
+        validateClinicPhone();
+        modal.showModal();
+    });
 
     phone.addEventListener("input", validateClinicPhone);
 
-    document.getElementById("cancelClinicContactButton")
-        .addEventListener("click", () => {
+    field("cancelClinicContactButton")
+        .addEventListener("click", () => modal.close());
 
-            modal.close();
-
-        });
-
-    let displayMessage = "";
-    const contactSave=p1Field("saveClinicContactButton");
-    async function loadContact() {
-        const data=await apiRequest("/clinic/contact");
-        p1Field("clinicPhoneDisplay").textContent=data.phone_number||"—";
-        displayMessage=data.display_message||"";
-        contactSave.disabled=false;
-    }
-    loadContact().catch(err=>error.textContent=err.message);
     clinicContactForm.addEventListener("submit", async event => {
         event.preventDefault();
-        if (!validateClinicPhone()) return;
-        contactSave.disabled=true;
-        try{
-            await apiRequest("/clinic/contact",{method:"PATCH",body:JSON.stringify({phone_number:phone.value,display_message:displayMessage})});
-            modal.close();await loadContact();window.dispatchEvent(new Event("pawthy-schedule-updated"));
-        }catch(err){error.textContent=err.message;}
-        finally{contactSave.disabled=false;}
+
+        if (saving || !validateClinicPhone()) return;
+
+        saving = true;
+        save.disabled = true;
+
+        try {
+            contact = await apiRequest("/clinic/contact", {
+                method: "PATCH",
+                body: JSON.stringify({
+                    phone_number: phone.value.trim(),
+                    display_message: contact.display_message || ""
+                })
+            });
+
+            display.textContent = contact.phone_number;
+            modal.close();
+            window.dispatchEvent(new Event("pawthy-schedule-updated"));
+            alert("Clinic contact updated successfully.");
+        } catch (err) {
+            error.textContent = err.message;
+        } finally {
+            saving = false;
+            save.disabled = false;
+        }
     });
 
+    loadContact();
 }
+
 // Shared Pawthy theme
 const savedTheme = localStorage.getItem("pawthy_theme") || "light";
 document.documentElement.setAttribute("data-theme", savedTheme);
@@ -2485,9 +2721,10 @@ if (clinicalTable) {
             field(id).textContent = value || "—";
         });
 
+
+        field("editClinicalButton").selectedRecord = record;
         field("editClinicalButton").disabled = false;
-        field("saveEditClinicalButton").disabled = false;
-        field("clinicalDetailsModal").dataset.petId = record.pet_id;
+
         field("clinicalDetailsModal").showModal();
     }
 
@@ -2687,4 +2924,174 @@ if (document.getElementById("dashboardSection")) {
     }
 
     loadDashboard();
+}
+// Vaccination reminders API integration
+{
+    const field = id => document.getElementById(id);
+    const table = field("remindersTableBody");
+
+    if (table) {
+        const search = field("reminderSearch");
+        const filter = field("reminderStatusFilter");
+        const message = field("remindersMessage");
+        const modal = field("reminderDetailsModal");
+        const recordButton = field("recordReminderVaccination");
+
+        let records = [];
+
+        const labels = {
+            UPCOMING: "Upcoming",
+            DUE_TODAY: "Due Today",
+            OVERDUE: "Overdue",
+            COMPLETED: "Completed",
+            DISCONTINUED: "Discontinued"
+        };
+
+        filter.add(new Option("Discontinued", "DISCONTINUED"));
+
+        async function fetchAll(path, status = "") {
+            let items = [];
+            let cursor = null;
+
+            do {
+                const params = new URLSearchParams({limit: "100"});
+                if (status) params.set("status", status);
+                if (cursor) params.set("cursor", cursor);
+
+                const result = await apiRequest(
+                    path + "?" + params.toString()
+                );
+
+                items.push(...result.items);
+                cursor = result.next_cursor;
+            } while (cursor);
+
+            return items;
+        }
+
+        function showDetails(r) {
+            const values = {
+                reminderDetailPet: r.pet_name,
+                reminderDetailOwner: r.ownerName,
+                reminderDetailOwnerId: r.owner_id,
+                reminderDetailVaccine: r.vaccine_name,
+                reminderDetailDue: r.due_date,
+                reminderDetailStatus: labels[r.status]
+            };
+
+            Object.entries(values).forEach(([id, value]) => {
+                field(id).textContent = value || "—";
+            });
+
+            recordButton.disabled = ![
+                "UPCOMING", "DUE_TODAY", "OVERDUE"
+            ].includes(r.status);
+
+            recordButton.onclick = () => {
+                const params = new URLSearchParams({
+                    previous: r.id,
+                    pet: r.pet_id
+                });
+                window.location.href =
+                    "vet-vaccinations.html?" + params.toString();
+            };
+
+            modal.showModal();
+        }
+
+        function render() {
+            table.replaceChildren();
+
+            const q = search.value.trim().toLowerCase();
+
+            const filtered = records.filter(r =>
+                (!filter.value || r.status === filter.value) &&
+                [r.pet_name, r.ownerName, r.owner_id, r.vaccine_name]
+                    .some(v => String(v || "").toLowerCase().includes(q))
+            );
+
+            filtered.forEach(r => {
+                const row = table.insertRow();
+
+                [
+                    r.pet_name,
+                    r.ownerName,
+                    r.owner_id,
+                    r.vaccine_name,
+                    r.due_date,
+                    labels[r.status]
+                ].forEach(value => {
+                    row.insertCell().textContent = value || "—";
+                });
+
+                const button = document.createElement("button");
+                button.type = "button";
+                button.textContent = "View Details";
+                button.addEventListener("click", () => showDetails(r));
+                row.insertCell().appendChild(button);
+            });
+
+            message.textContent = filtered.length
+                ? filtered.length + " reminder(s)."
+                : "No reminders found.";
+        }
+
+        search.addEventListener("input", render);
+        filter.addEventListener("change", render);
+
+        async function initialize() {
+            message.textContent = "Loading reminders...";
+
+            try {
+                const owners = await fetchAll("/pet-owners");
+
+                const ownerNames = new Map(
+                    owners.map(o => [o.id, o.full_name])
+                );
+
+                const active = await fetchAll("/vaccination-reminders");
+
+                const completed = await fetchAll(
+                    "/vaccination-reminders", "COMPLETED"
+                );
+
+                const discontinued = await fetchAll(
+                    "/vaccination-reminders", "DISCONTINUED"
+                );
+
+                records = [...active, ...completed, ...discontinued]
+                    .map(r => ({
+                        ...r,
+                        ownerName: ownerNames.get(r.owner_id) || "—"
+                    }));
+
+                records.sort((a, b) =>
+                    a.due_date.localeCompare(b.due_date)
+                );
+
+                const counters = {
+                    upcomingCount: "UPCOMING",
+                    dueTodayCount: "DUE_TODAY",
+                    overdueCount: "OVERDUE",
+                    completedCount: "COMPLETED"
+                };
+
+                Object.entries(counters).forEach(([id, status]) => {
+                    field(id).textContent = records.filter(
+                        r => r.status === status
+                    ).length;
+                });
+
+                search.disabled = false;
+                filter.disabled = false;
+
+                render();
+            } catch (err) {
+                message.textContent =
+                    "Unable to load reminders: " + err.message;
+            }
+        }
+
+        initialize();
+    }
 }
