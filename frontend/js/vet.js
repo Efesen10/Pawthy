@@ -70,7 +70,7 @@ if (document.body.classList.contains("vet-page")) {
     const role = sessionStorage.getItem("pawthy_role");
 
     if (!token || role !== "VETERINARIAN") {
-        window.location.replace("vet-login.html");
+        window.location.replace("login.html");
     }
 }
 /* VETERINARIAN NAVIGATION */
@@ -117,7 +117,7 @@ if (document.body.classList.contains("vet-page")) {
             } finally {
                 sessionStorage.removeItem("pawthy_token");
                 sessionStorage.removeItem("pawthy_role");
-                window.location.replace("vet-login.html");
+                window.location.replace("login.html");
             }
         };
     }
@@ -140,7 +140,7 @@ async function apiRequest(path, options = {}) {
     if (response.status === 401) {
         sessionStorage.removeItem("pawthy_token");
         sessionStorage.removeItem("pawthy_role");
-        window.location.replace("vet-login.html");
+        window.location.replace("login.html");
         throw new Error("Session expired.");
     }
 
@@ -462,11 +462,11 @@ if (
 
     /* Species and life stage */
 
-    const lifeStages = {
-        cat: ["Kitten", "Adult", "Senior"],
-        dog: ["Puppy", "Adult", "Senior"],
-        other: ["Juvenile", "Adult", "Senior"]
-    };
+   const lifeStages = {
+    cat: ["Kitten", "Young Adult", "Mature Adult", "Senior"],
+    dog: ["Puppy", "Young Adult", "Mature Adult", "Senior"],
+    other: ["Juvenile", "Young Adult", "Adult", "Senior"]
+};
 
     function updateSpecies() {
         const isOther = species.value === "other";
@@ -486,7 +486,7 @@ if (
 
         stages.forEach(stage => {
             lifeStage.add(
-                new Option(stage, stage.toLowerCase())
+                new Option(stage, stage.toUpperCase().replaceAll(" ", "_"))
             );
         });
 
@@ -532,16 +532,62 @@ if (
         petModal.close();
     };
 
-    /* Registration API pending */
+    /* Pet Registration API */
 
-    petForm.addEventListener("submit", event => {
-        event.preventDefault();
+const savePetButton = document.getElementById("savePetButton");
 
-        petError.textContent =
-            "Pet registration API is not connected yet.";
-    });
+savePetButton.disabled = false;
 
-    document.getElementById("savePetButton").disabled = true;
+petForm.addEventListener("submit", async event => {
+    event.preventDefault();
+
+    petError.textContent = "";
+    savePetButton.disabled = true;
+
+    const payload = {
+        name: document.getElementById("petName").value.trim(),
+        species_code: species.value.toUpperCase(),
+        sex: document.getElementById("petSex").value.toUpperCase(),
+        date_of_birth: birthDate.value,
+        birth_date_accuracy: document.getElementById("birthDateType").value.toUpperCase(),
+        life_stage: lifeStage.value,
+        microchip_status: microchipStatus.value.toUpperCase()
+    };
+
+    const breed = document.getElementById("petBreed").value.trim();
+
+    if (breed) {
+        payload.breed = breed;
+    }
+
+    if (payload.species_code === "OTHER") {
+        payload.other_species_name = otherSpecies.value.trim();
+    }
+
+    if (payload.microchip_status === "YES") {
+        payload.microchip_number = microchipNumber.value.trim();
+    }
+
+    try {
+        await apiRequest(
+            `/pet-owners/${encodeURIComponent(petOwner.value)}/pets`,
+            {
+                method: "POST",
+                body: JSON.stringify(payload)
+            }
+        );
+
+        petModal.close();
+        petForm.reset();
+
+        alert("Pet profile created successfully.");
+        window.location.reload();
+    } catch (error) {
+        petError.textContent = error.message;
+    } finally {
+        savePetButton.disabled = false;
+    }
+});
 }
 /* CLINICAL RECORD MANAGEMENT */
 
@@ -591,16 +637,88 @@ if (
         clinicalDetails.close();
     };
 
-    /* Clinical record API pending */
+/* Clinical Record API */
 
-    clinicalForm.addEventListener("submit", event => {
-        event.preventDefault();
+const clinicalPet = document.getElementById("clinicalPet");
+const saveClinicalButton = document.getElementById("saveClinicalButton");
 
-        clinicalError.textContent =
-            "Clinical record API is not connected yet.";
-    });
+async function loadClinicalPets() {
+    clinicalPet.disabled = true;
+    saveClinicalButton.disabled = true;
+    clinicalPet.replaceChildren(new Option("Select a pet", ""));
 
-    document.getElementById("saveClinicalButton").disabled = true;
+    try {
+        let cursor = null;
+
+        do {
+            const query = cursor
+                ? `?limit=100&cursor=${encodeURIComponent(cursor)}`
+                : "?limit=100";
+
+            const data = await apiRequest(`/pets${query}`);
+
+            for (const pet of data.items) {
+                clinicalPet.add(
+                    new Option(`${pet.name} (${pet.owner_id})`, pet.id)
+                );
+            }
+
+            cursor = data.next_cursor;
+        } while (cursor);
+
+        clinicalPet.disabled = false;
+        saveClinicalButton.disabled = clinicalPet.options.length <= 1;
+
+    } catch (error) {
+        clinicalError.textContent = error.message;
+    }
+}
+
+document.getElementById("createClinicalButton")
+    .addEventListener("click", loadClinicalPets);
+
+clinicalForm.addEventListener("submit", async event => {
+    event.preventDefault();
+    clinicalError.textContent = "";
+
+    if (!clinicalPet.value) {
+        clinicalError.textContent = "Please select a pet.";
+        return;
+    }
+
+    saveClinicalButton.disabled = true;
+
+    const payload = {
+        visit_date: visitDate.value,
+        visit_type: document.getElementById("visitType").value.toUpperCase(),
+        reason_for_visit: document.getElementById("clinicalReason").value.trim(),
+        clinical_findings: document.getElementById("clinicalFindings").value.trim(),
+        diagnosis: document.getElementById("clinicalDiagnosis").value.trim(),
+        treatment: document.getElementById("clinicalTreatment").value.trim(),
+        prescribed_medication: document.getElementById("clinicalMedication").value.trim(),
+        additional_clinical_notes: document.getElementById("clinicalNotes").value.trim()
+    };
+
+    try {
+        await apiRequest(
+            `/pets/${encodeURIComponent(clinicalPet.value)}/medical-records`,
+            {
+                method: "POST",
+                body: JSON.stringify(payload)
+            }
+        );
+
+        clinicalModal.close();
+        alert("Clinical record created successfully.");
+        window.location.reload();
+
+    } catch (error) {
+        clinicalError.textContent = error.message;
+    } finally {
+        saveClinicalButton.disabled = false;
+    }
+});
+   
 }
 const vaccinationForm = document.getElementById("createVaccinationForm");
 
@@ -1170,4 +1288,1196 @@ if (document.body.classList.contains("vet-page")) {
             );
         });
     }
+}
+
+// Edit Pet Profile and Clinical Profile Photo
+
+const editPetForm = document.getElementById("editPetForm");
+
+function openPetEditor(pet) {
+    const field = id => document.getElementById(id);
+
+    editPetForm.reset();
+
+    field("editPetId").value = pet.id;
+    field("editPetOwner").value = pet.owner_id;
+    field("editPetName").value = pet.name;
+    field("editPetSpecies").value = pet.species_code.toLowerCase();
+
+    field("editPetSpecies").dispatchEvent(new Event("change"));
+
+    field("editOtherSpecies").value = pet.other_species_name || "";
+    field("editPetBreed").value = pet.breed || "";
+    field("editPetSex").value = pet.sex.toLowerCase();
+    field("editPetLifeStage").value = pet.life_stage;
+    field("editPetBirthDate").value = pet.date_of_birth;
+    field("editBirthDateType").value = pet.birth_date_accuracy.toLowerCase();
+
+    field("editMicrochipStatus").value = pet.microchip_status.toLowerCase();
+
+    field("editMicrochipStatus").dispatchEvent(new Event("change"));
+
+    field("editMicrochipNumber").value = pet.microchip_number || "";
+    field("editPetError").textContent = "";
+    field("updatePetButton").disabled = false;
+
+    field("editPetModal").showModal();
+}
+
+if (editPetForm) {
+    const field = id => document.getElementById(id);
+
+    const species = field("editPetSpecies");
+    const lifeStage = field("editPetLifeStage");
+    const microchip = field("editMicrochipStatus");
+    const birthDate = field("editPetBirthDate");
+
+    const now = new Date();
+
+    birthDate.max = new Date(
+        now.getTime() - now.getTimezoneOffset() * 60000
+    ).toISOString().split("T")[0];
+
+    const stages = {
+        cat: ["Kitten", "Young Adult", "Mature Adult", "Senior"],
+        dog: ["Puppy", "Young Adult", "Mature Adult", "Senior"],
+        other: ["Juvenile", "Young Adult", "Adult", "Senior"]
+    };
+
+    if (!Array.from(field("editPetSex").options)
+        .some(option => option.value === "unknown")) {
+        field("editPetSex").add(new Option("Unknown", "unknown"));
+    }
+
+    species.addEventListener("change", () => {
+        const isOther = species.value === "other";
+
+        field("editOtherSpeciesGroup").hidden = !isOther;
+        field("editOtherSpecies").required = isOther;
+
+        if (!isOther) {
+            field("editOtherSpecies").value = "";
+        }
+
+        lifeStage.replaceChildren(
+            new Option("Select life stage", "")
+        );
+
+        (stages[species.value] || []).forEach(stage => {
+            lifeStage.add(new Option(
+                stage,
+                stage.toUpperCase().replaceAll(" ", "_")
+            ));
+        });
+    });
+
+    microchip.addEventListener("change", () => {
+        const hasChip = microchip.value === "yes";
+
+        field("editMicrochipNumberGroup").hidden = !hasChip;
+        field("editMicrochipNumber").required = hasChip;
+
+        if (!hasChip) {
+            field("editMicrochipNumber").value = "";
+        }
+    });
+
+    field("cancelEditPetButton").addEventListener("click", () => {
+        field("editPetModal").close();
+    });
+
+    editPetForm.addEventListener("submit", async event => {
+        event.preventDefault();
+
+        const error = field("editPetError");
+        const button = field("updatePetButton");
+
+        error.textContent = "";
+        button.disabled = true;
+
+        const payload = {
+            name: field("editPetName").value.trim(),
+            species_code: species.value.toUpperCase(),
+            breed: field("editPetBreed").value.trim(),
+            sex: field("editPetSex").value.toUpperCase(),
+            life_stage: lifeStage.value,
+            date_of_birth: birthDate.value,
+            birth_date_accuracy: field("editBirthDateType").value.toUpperCase(),
+            microchip_status: microchip.value.toUpperCase()
+        };
+
+        if (payload.species_code === "OTHER") {
+            payload.other_species_name = field("editOtherSpecies").value.trim();
+        }
+
+        if (payload.microchip_status === "YES") {
+            payload.microchip_number = field("editMicrochipNumber").value.trim();
+        }
+
+        try {
+            await apiRequest(
+                `/pets/${encodeURIComponent(field("editPetId").value)}`,
+                {
+                    method: "PATCH",
+                    body: JSON.stringify(payload)
+                }
+            );
+
+            field("editPetModal").close();
+
+            alert("Pet profile updated successfully.");
+
+            window.location.reload();
+
+        } catch (err) {
+            error.textContent = err.message;
+        } finally {
+            button.disabled = false;
+        }
+    });
+}
+
+
+// Clinical Profile Photo Preview
+
+const petPhotoForm = document.getElementById("petPhotoForm");
+
+if (petPhotoForm) {
+
+    const photoModal = document.getElementById("petPhotoModal");
+    const photoInput = document.getElementById("petPhotoInput");
+    const preview = document.getElementById("petPhotoPreview");
+    const placeholder = document.getElementById("petPhotoPlaceholder");
+    const error = document.getElementById("petPhotoError");
+
+    let previewUrl = null;
+
+    function clearPhotoPreview() {
+
+        if (previewUrl) {
+            URL.revokeObjectURL(previewUrl);
+            previewUrl = null;
+        }
+
+        preview.removeAttribute("src");
+        preview.hidden = true;
+        placeholder.hidden = false;
+    }
+
+    photoInput.addEventListener("change", () => {
+
+        clearPhotoPreview();
+
+        error.textContent = "";
+
+        const file = photoInput.files[0];
+
+        if (!file) {
+            return;
+        }
+
+        const allowedTypes = [
+            "image/jpeg",
+            "image/png",
+            "image/webp"
+        ];
+
+        if (!allowedTypes.includes(file.type)) {
+
+            error.textContent =
+                "Please select a JPG, PNG or WebP image.";
+
+            photoInput.value = "";
+            return;
+        }
+
+        previewUrl = URL.createObjectURL(file);
+
+        preview.src = previewUrl;
+        preview.hidden = false;
+        placeholder.hidden = true;
+    });
+
+    preview.addEventListener("error", () => {
+
+        clearPhotoPreview();
+        photoInput.value = "";
+
+        error.textContent =
+            "The selected image could not be opened.";
+    });
+
+    document.getElementById("cancelPetPhotoButton")
+        .addEventListener("click", () => {
+            photoModal.close();
+        });
+
+    photoModal.addEventListener("close", () => {
+
+        clearPhotoPreview();
+        petPhotoForm.reset();
+        error.textContent = "";
+    });
+
+    petPhotoForm.addEventListener("submit", event => {
+
+        event.preventDefault();
+
+        error.textContent =
+            "Backend integration is pending.";
+    });
+}
+// Edit Clinical Record
+
+const editClinicalForm = document.getElementById("editClinicalForm");
+
+if (editClinicalForm) {
+
+    const editModal = document.getElementById("editClinicalModal");
+    const detailsModal = document.getElementById("clinicalDetailsModal");
+    const editDate = document.getElementById("editVisitDate");
+    const editError = document.getElementById("editClinicalError");
+
+    const now = new Date();
+    const localDate = new Date(
+        now.getTime() - now.getTimezoneOffset() * 60000
+    );
+
+    editDate.max = localDate.toISOString().split("T")[0];
+
+    document.getElementById("editClinicalButton")
+        .addEventListener("click", () => {
+
+            editError.textContent = "";
+
+            const fields = {
+                editClinicalRecordId: "clinicalDetailId",
+                editClinicalPet: "clinicalDetailPet",
+                editVisitDate: "clinicalDetailDate",
+                editClinicalDiagnosis: "clinicalDetailDiagnosis",
+                editClinicalTreatment: "clinicalDetailTreatment",
+                editClinicalMedication: "clinicalDetailMedication",
+                editClinicalNotes: "clinicalDetailNotes"
+            };
+
+            Object.entries(fields).forEach(([target, source]) => {
+
+                const value = document.getElementById(source)
+                    .textContent.trim();
+
+                document.getElementById(target).value =
+                    value === "—" ? "" : value;
+
+            });
+
+            const visitType = document
+                .getElementById("clinicalDetailType")
+                .textContent.trim();
+
+            const typeSelect = document.getElementById("editVisitType");
+
+            const matchingOption = Array.from(typeSelect.options)
+                .find(option =>
+                    option.value === visitType ||
+                    option.textContent.trim() === visitType
+                );
+
+            typeSelect.value = matchingOption
+                ? matchingOption.value
+                : "";
+
+            detailsModal.close();
+            editModal.showModal();
+
+        });
+
+    document.getElementById("cancelEditClinicalButton")
+        .addEventListener("click", () => {
+            editModal.close();
+        });
+
+    editClinicalForm.addEventListener("submit", event => {
+
+        event.preventDefault();
+
+        editError.textContent =
+            "Backend integration is pending.";
+
+    });
+
+}
+// Weekly Working Hours and Clinic Contact
+
+const workingHoursForm = document.getElementById("workingHoursForm");
+
+if (workingHoursForm) {
+
+    const modal = document.getElementById("workingHoursModal");
+    const error = document.getElementById("workingHoursError");
+
+    const days = [
+        "monday",
+        "tuesday",
+        "wednesday",
+        "thursday",
+        "friday",
+        "saturday",
+        "sunday"
+    ];
+
+    function validateWorkingHours() {
+
+        let valid = true;
+
+        days.forEach(day => {
+
+            const open = document.getElementById(day + "Open");
+            const start = document.getElementById(day + "Start");
+            const end = document.getElementById(day + "End");
+
+            end.setCustomValidity("");
+
+            if (open.checked && start.value && end.value) {
+
+                if (end.value <= start.value) {
+
+                    end.setCustomValidity(
+                        "Closing time must be after opening time."
+                    );
+
+                    valid = false;
+
+                }
+
+            }
+
+        });
+
+        error.textContent = valid
+            ? ""
+            : "Closing time must be after opening time.";
+
+        return valid;
+
+    }
+
+    days.forEach(day => {
+
+        const open = document.getElementById(day + "Open");
+        const start = document.getElementById(day + "Start");
+        const end = document.getElementById(day + "End");
+
+        function updateDay() {
+
+            start.disabled = !open.checked;
+            end.disabled = !open.checked;
+
+            start.required = open.checked;
+            end.required = open.checked;
+
+            if (open.checked) {
+
+                if (!start.value) start.value = "09:00";
+                if (!end.value) end.value = "18:00";
+
+            }
+
+            validateWorkingHours();
+
+        }
+
+        open.addEventListener("change", updateDay);
+        start.addEventListener("change", validateWorkingHours);
+        end.addEventListener("change", validateWorkingHours);
+
+        updateDay();
+
+    });
+
+    document.getElementById("editWorkingHoursButton")
+        .addEventListener("click", () => {
+
+            validateWorkingHours();
+            modal.showModal();
+
+        });
+
+    document.getElementById("cancelWorkingHoursButton")
+        .addEventListener("click", () => {
+
+            workingHoursForm.reset();
+
+            days.forEach(day => {
+
+                document.getElementById(day + "Open")
+                    .dispatchEvent(new Event("change"));
+
+            });
+
+            error.textContent = "";
+            modal.close();
+
+        });
+
+    workingHoursForm.addEventListener("submit", event => {
+
+        event.preventDefault();
+
+        if (validateWorkingHours()) {
+
+            error.textContent =
+                "Backend integration is pending.";
+
+        }
+
+    });
+
+}
+
+
+// Clinic Contact Number
+
+const clinicContactForm = document.getElementById("clinicContactForm");
+
+if (clinicContactForm) {
+
+    const modal = document.getElementById("clinicContactModal");
+    const phone = document.getElementById("clinicPhoneInput");
+    const error = document.getElementById("clinicContactError");
+
+    function validateClinicPhone() {
+
+        const normalized = phone.value.replace(/[\s()-]/g, "");
+
+        const valid = /^\+?\d{7,15}$/.test(normalized);
+
+        phone.setCustomValidity(
+            valid || !phone.value
+                ? ""
+                : "Enter a valid phone number."
+        );
+
+        error.textContent = valid || !phone.value
+            ? ""
+            : "Please enter a valid phone number.";
+
+        return valid;
+
+    }
+
+    document.getElementById("editClinicContactButton")
+        .addEventListener("click", () => {
+
+            const currentPhone = document
+                .getElementById("clinicPhoneDisplay")
+                .textContent.trim();
+
+            phone.value = currentPhone === "—"
+                ? ""
+                : currentPhone;
+
+            phone.setCustomValidity("");
+            error.textContent = "";
+
+            modal.showModal();
+
+        });
+
+    phone.addEventListener("input", validateClinicPhone);
+
+    document.getElementById("cancelClinicContactButton")
+        .addEventListener("click", () => {
+
+            modal.close();
+
+        });
+
+    clinicContactForm.addEventListener("submit", event => {
+
+        event.preventDefault();
+
+        if (validateClinicPhone()) {
+
+            error.textContent =
+                "Backend integration is pending.";
+
+        }
+
+    });
+
+}
+// Shared Pawthy theme
+const savedTheme = localStorage.getItem("pawthy_theme") || "light";
+document.documentElement.setAttribute("data-theme", savedTheme);
+/* PET PROFILE LIST */
+
+const petsTable = document.getElementById("petsTableBody");
+
+if (petsTable) {
+    const petsMessage = document.getElementById("petsMessage");
+    const petSearch = document.getElementById("petSearch");
+
+    let allPets = [];
+
+    function renderPets() {
+        petsTable.replaceChildren();
+
+        const query = petSearch.value.trim().toLowerCase();
+
+        const filtered = allPets.filter(pet =>
+            [pet.id, pet.name, pet.species_code,
+             pet.breed, pet.owner_id]
+                .some(value =>
+                    String(value || "").toLowerCase().includes(query)
+                )
+        );
+
+        filtered.forEach(pet => {
+            const row = document.createElement("tr");
+
+            const values = [
+                pet.id,
+                pet.name,
+                pet.species_code === "OTHER"
+                    ? pet.other_species_name
+                    : pet.species_code,
+                pet.breed || "—",
+                pet.sex,
+                pet.owner_id
+            ];
+
+            values.forEach(value => {
+                const cell = document.createElement("td");
+                cell.textContent = value;
+                row.appendChild(cell);
+            });
+
+            const actions = document.createElement("td");
+            const editButton = document.createElement("button");
+
+            editButton.textContent = "Edit";
+            editButton.addEventListener("click", () => {
+    openPetEditor(pet);
+});
+
+            actions.appendChild(editButton);
+            row.appendChild(actions);
+            petsTable.appendChild(row);
+        });
+
+        petsMessage.textContent = filtered.length
+            ? `${filtered.length} pet(s) displayed.`
+            : "No pets found.";
+    }
+
+    async function loadPets() {
+        petsMessage.textContent = "Loading pets...";
+        petSearch.disabled = true;
+
+        try {
+            let cursor = null;
+            const pets = [];
+
+            do {
+                const params = new URLSearchParams({
+                    limit: "100"
+                });
+
+                if (cursor) {
+                    params.set("cursor", cursor);
+                }
+
+                const data = await apiRequest(
+                    `/pets?${params.toString()}`
+                );
+
+                pets.push(...data.items);
+                cursor = data.next_cursor;
+
+            } while (cursor);
+
+            allPets = pets;
+            petSearch.disabled = false;
+            renderPets();
+
+        } catch (error) {
+            petsMessage.textContent = error.message;
+        }
+    }
+
+    petSearch.addEventListener("input", renderPets);
+
+    loadPets();
+}
+/* QUICK BIRTH DATE SELECTION */
+
+function setupBirthDateSelectors(inputId, containerId) {
+    const input = document.getElementById(inputId);
+    const container = document.getElementById(containerId);
+
+    if (!input || !container) return;
+
+    const year = document.createElement("select");
+    const month = document.createElement("select");
+    const day = document.createElement("select");
+
+    year.setAttribute("aria-label", "Birth year");
+    month.setAttribute("aria-label", "Birth month");
+    day.setAttribute("aria-label", "Birth day");
+
+    year.add(new Option("Year", ""));
+    month.add(new Option("Month", ""));
+    day.add(new Option("Day", ""));
+
+    const currentYear = new Date().getFullYear();
+
+    for (let y = currentYear; y >= currentYear - 100; y--) {
+        year.add(new Option(y, y));
+    }
+
+    for (let m = 1; m <= 12; m++) {
+        month.add(new Option(
+            new Date(2000, m - 1, 1)
+                .toLocaleString("en", { month: "long" }),
+            m
+        ));
+    }
+
+    function updateDays() {
+        const previous = day.value;
+
+        day.replaceChildren(new Option("Day", ""));
+
+        if (!year.value || !month.value) return;
+
+        const count = new Date(
+            Number(year.value),
+            Number(month.value),
+            0
+        ).getDate();
+
+        for (let d = 1; d <= count; d++) {
+            day.add(new Option(d, d));
+        }
+
+        day.value = previous;
+    }
+
+    function updateDate() {
+        if (!year.value || !month.value || !day.value) {
+            input.value = "";
+            return;
+        }
+
+        input.value =
+            `${year.value}-${month.value.padStart(2, "0")}-${day.value.padStart(2, "0")}`;
+    }
+
+    function syncSelectors() {
+        const parts = input.value.split("-");
+
+        year.value = parts[0] || "";
+        month.value = parts[1] ? Number(parts[1]) : "";
+
+        updateDays();
+
+        day.value = parts[2] ? Number(parts[2]) : "";
+    }
+
+    year.addEventListener("change", () => {
+        updateDays();
+        updateDate();
+    });
+
+    month.addEventListener("change", () => {
+        updateDays();
+        updateDate();
+    });
+
+    day.addEventListener("change", updateDate);
+    input.addEventListener("change", syncSelectors);
+
+    const modal = input.closest("dialog");
+
+    if (modal) {
+        new MutationObserver(syncSelectors).observe(modal, {
+            attributes: true,
+            attributeFilter: ["open"]
+        });
+    }
+
+    container.style.display = "grid";
+    container.style.gridTemplateColumns = "repeat(3, minmax(0, 1fr))";
+    container.style.gap = "8px";
+
+    container.append(year, month, day);
+}
+
+setupBirthDateSelectors(
+    "petBirthDate",
+    "petBirthDateSelectors"
+);
+
+setupBirthDateSelectors(
+    "editPetBirthDate",
+    "editPetBirthDateSelectors"
+);
+/* HEALTH OBSERVATIONS API */
+
+const observationsTable = document.getElementById("observationsTableBody");
+
+if (observationsTable) {
+    const field = id => document.getElementById(id);
+
+    const petSelect = field("observationPet");
+    const fromDate = field("observationFrom");
+    const toDate = field("observationTo");
+    const filterButton = field("filterObservations");
+    const message = field("observationsMessage");
+
+    let pets = [];
+    let requestId = 0;
+
+    async function fetchAll(path, filters = {}) {
+        const items = [];
+        let cursor = null;
+
+        do {
+            const params = new URLSearchParams({
+                limit: "100",
+                ...filters
+            });
+
+            if (cursor) params.set("cursor", cursor);
+
+            const data = await apiRequest(
+                `${path}?${params.toString()}`
+            );
+
+            items.push(...data.items);
+            cursor = data.next_cursor;
+
+        } while (cursor);
+
+        return items;
+    }
+
+    function formatDate(value) {
+        return value
+            ? new Date(value).toLocaleString("en-GB", {
+                timeZone: "Europe/Istanbul"
+            })
+            : "—";
+    }
+
+    function formatSymptoms(observation) {
+        if (observation.normal_no_concerns) {
+            return "Normal / No Concerns";
+        }
+
+        return (observation.observations || [])
+            .map(item => {
+                const name = item.symptom_code
+                    .replaceAll("_", " ");
+
+                return item.custom_description
+                    ? `${name}: ${item.custom_description}`
+                    : name;
+            }).join(", ") || "—";
+    }
+
+    function showDetails(observation, pet) {
+        field("detailPetName").textContent = pet.name;
+        field("detailOwnerId").textContent = pet.owner_id;
+
+        field("detailObservationDate").textContent =
+            formatDate(observation.observed_at);
+
+        field("detailCreatedAt").textContent =
+            formatDate(observation.created_at);
+
+        field("detailSymptoms").textContent =
+            formatSymptoms(observation);
+
+        field("detailNotes").textContent =
+            observation.notes || "—";
+
+        field("observationDetailsModal").showModal();
+    }
+
+    async function loadObservations() {
+        const currentRequest = ++requestId;
+
+        observationsTable.replaceChildren();
+
+        const pet = pets.find(p => p.id === petSelect.value);
+
+        if (!pet) {
+            message.textContent = "Please select a pet.";
+            return;
+        }
+
+        if (fromDate.value && toDate.value &&
+            fromDate.value > toDate.value) {
+            message.textContent =
+                "From Date cannot be later than To Date.";
+            return;
+        }
+
+        message.textContent = "Loading observations...";
+
+        const filters = {};
+
+        if (fromDate.value) {
+            filters.from_date = fromDate.value;
+        }
+
+        if (toDate.value) {
+            filters.to_date = toDate.value;
+        }
+
+        try {
+            const observations = await fetchAll(
+                `/pets/${encodeURIComponent(pet.id)}/observations`,
+                filters
+            );
+
+            if (currentRequest !== requestId) return;
+
+            observations.forEach(observation => {
+                const row = document.createElement("tr");
+
+                const values = [
+                    formatDate(observation.observed_at),
+                    pet.name,
+                    pet.owner_id,
+                    formatSymptoms(observation),
+                    observation.notes || "—"
+                ];
+
+                values.forEach(value => {
+                    const cell = document.createElement("td");
+                    cell.textContent = value;
+                    row.appendChild(cell);
+                });
+
+                const actions = document.createElement("td");
+                const button = document.createElement("button");
+
+                button.type = "button";
+                button.textContent = "View Details";
+
+                button.addEventListener("click", () => {
+                    showDetails(observation, pet);
+                });
+
+                actions.appendChild(button);
+                row.appendChild(actions);
+                observationsTable.appendChild(row);
+            });
+
+            message.textContent = observations.length
+                ? `${observations.length} observation(s) found.`
+                : "No health observations found.";
+
+        } catch (error) {
+            if (currentRequest !== requestId) return;
+
+            message.textContent =
+                error.message || "Unable to load observations.";
+        }
+    }
+
+    async function initializeObservations() {
+        message.textContent = "Loading pets...";
+
+        try {
+            pets = await fetchAll("/pets");
+
+            petSelect.replaceChildren(
+                new Option("Select a pet", "")
+            );
+
+            pets.forEach(pet => {
+                petSelect.add(new Option(
+                    `${pet.name} (${pet.owner_id})`,
+                    pet.id
+                ));
+            });
+
+            petSelect.disabled = false;
+            fromDate.disabled = false;
+            toDate.disabled = false;
+            filterButton.disabled = false;
+
+            message.textContent = pets.length
+                ? "Please select a pet."
+                : "No registered pets found.";
+
+        } catch (error) {
+            message.textContent =
+                error.message || "Unable to load pets.";
+        }
+    }
+
+    petSelect.addEventListener("change", loadObservations);
+
+    filterButton.addEventListener("click", loadObservations);
+
+    field("closeObservationDetails")
+        .addEventListener("click", () => {
+            field("observationDetailsModal").close();
+        });
+
+    initializeObservations();
+}
+/* CLINICAL RECORDS API */
+
+const clinicalTable = document.getElementById("clinicalTableBody");
+
+if (clinicalTable) {
+    const field = id => document.getElementById(id);
+
+    const search = field("clinicalSearch");
+    const message = field("clinicalMessage");
+    const petSelect = field("clinicalPet");
+
+    let records = [];
+
+    async function fetchAllClinical(path) {
+        const items = [];
+        let cursor = null;
+
+        do {
+            const params = new URLSearchParams({
+                limit: "100"
+            });
+
+            if (cursor) params.set("cursor", cursor);
+
+            const data = await apiRequest(
+                `${path}?${params.toString()}`
+            );
+
+            items.push(...data.items);
+            cursor = data.next_cursor;
+
+        } while (cursor);
+
+        return items;
+    }
+
+    function showClinicalDetails(record) {
+        const details = {
+            clinicalDetailId: record.id,
+            clinicalDetailPet: record.petName,
+            clinicalDetailDate: record.visit_date,
+            clinicalDetailType: record.visit_type,
+            clinicalDetailReason: record.reason_for_visit,
+            clinicalDetailFindings: record.clinical_findings,
+            clinicalDetailDiagnosis: record.diagnosis,
+            clinicalDetailTreatment: record.treatment,
+            clinicalDetailMedication: record.prescribed_medication,
+            clinicalDetailNotes: record.additional_clinical_notes
+        };
+
+        Object.entries(details).forEach(([id, value]) => {
+            field(id).textContent = value || "—";
+        });
+
+        field("editClinicalButton").disabled = true;
+        field("clinicalDetailsModal").showModal();
+    }
+
+    function renderClinicalRecords() {
+        clinicalTable.replaceChildren();
+
+        const query = search.value.trim().toLowerCase();
+
+        const filtered = records.filter(record =>
+            [
+                record.id,
+                record.petName,
+                record.visit_date,
+                record.visit_type,
+                record.diagnosis
+            ].some(value =>
+                String(value || "").toLowerCase().includes(query)
+            )
+        );
+
+        filtered.forEach(record => {
+            const row = document.createElement("tr");
+
+            const values = [
+                record.id,
+                record.petName,
+                record.visit_date,
+                record.visit_type,
+                record.diagnosis
+            ];
+
+            values.forEach(value => {
+                const cell = document.createElement("td");
+                cell.textContent = value || "—";
+                row.appendChild(cell);
+            });
+
+            const actions = document.createElement("td");
+            const button = document.createElement("button");
+
+            button.type = "button";
+            button.textContent = "View Details";
+
+            button.addEventListener("click", () => {
+                showClinicalDetails(record);
+            });
+
+            actions.appendChild(button);
+            row.appendChild(actions);
+            clinicalTable.appendChild(row);
+        });
+
+        message.textContent = filtered.length
+            ? `${filtered.length} clinical record(s) found.`
+            : "No clinical records found.";
+    }
+
+    async function initializeClinicalRecords() {
+        message.textContent = "Loading clinical records...";
+
+        try {
+            const pets = await fetchAllClinical("/pets");
+
+            petSelect.replaceChildren(
+                new Option("Select a pet", "")
+            );
+
+            pets.forEach(pet => {
+                petSelect.add(new Option(
+                    `${pet.name} (${pet.owner_id})`,
+                    pet.id
+                ));
+            });
+
+            petSelect.disabled = false;
+
+            const loadedRecords = [];
+
+            for (const pet of pets) {
+                const petRecords = await fetchAllClinical(
+                    `/pets/${encodeURIComponent(pet.id)}/medical-records`
+                );
+
+                petRecords.forEach(record => {
+                    loadedRecords.push({
+                        ...record,
+                        petName: pet.name
+                    });
+                });
+            }
+
+            records = loadedRecords.sort((a, b) =>
+                b.visit_date.localeCompare(a.visit_date)
+            );
+
+            search.disabled = false;
+
+            renderClinicalRecords();
+
+        } catch (error) {
+            message.textContent =
+                error.message || "Unable to load clinical records.";
+        }
+    }
+
+    search.addEventListener("input", renderClinicalRecords);
+
+    field("createClinicalButton").addEventListener("click", () => {
+        field("createClinicalError").textContent =
+            "Clinical record creation is not available yet.";
+    });
+
+    field("saveClinicalButton").disabled = true;
+
+    initializeClinicalRecords();
+}/* DASHBOARD API INTEGRATION */
+
+if (document.getElementById("dashboardSection")) {
+
+    async function fetchDashboardItems(path) {
+        const items = [];
+        let cursor = null;
+
+        do {
+            const params = new URLSearchParams({
+                limit: "100"
+            });
+
+            if (cursor) {
+                params.set("cursor", cursor);
+            }
+
+            const data = await apiRequest(
+                `${path}?${params.toString()}`
+            );
+
+            items.push(...data.items);
+            cursor = data.next_cursor;
+
+        } while (cursor);
+
+        return items;
+    }
+
+    async function loadDashboard() {
+
+        const ownerCount = document.getElementById("ownerCount");
+        const petCount = document.getElementById("petCount");
+        const recordCount = document.getElementById("recordCount");
+        const appointmentCount = document.getElementById("appointmentCount");
+
+        ownerCount.textContent = "...";
+        petCount.textContent = "...";
+        recordCount.textContent = "...";
+
+        appointmentCount.textContent = "—";
+        appointmentCount.title = "Appointment service is not available yet.";
+
+        try {
+            const owners = await fetchDashboardItems("/pet-owners");
+            ownerCount.textContent = owners.length;
+
+        } catch (error) {
+            ownerCount.textContent = "—";
+            ownerCount.title = error.message;
+        }
+
+        try {
+            const pets = await fetchDashboardItems("/pets");
+            petCount.textContent = pets.length;
+
+            let totalRecords = 0;
+
+            for (const pet of pets) {
+                const records = await fetchDashboardItems(
+                    `/pets/${encodeURIComponent(pet.id)}/medical-records`
+                );
+
+                totalRecords += records.length;
+            }
+
+            recordCount.textContent = totalRecords;
+
+        } catch (error) {
+            if (petCount.textContent === "...") {
+                petCount.textContent = "—";
+            }
+
+            recordCount.textContent = "—";
+            recordCount.title = error.message;
+        }
+    }
+
+    loadDashboard();
 }
