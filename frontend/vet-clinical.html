@@ -294,15 +294,20 @@
                 </label>
 
                 <select id="editVisitType" required>
+    <option value="">Select visit type</option>
+    <option value="ROUTINE_CHECKUP">Routine Check-up</option>
+    <option value="VACCINATION">Vaccination</option>
+    <option value="ILLNESS">Illness</option>
+    <option value="FOLLOW_UP">Follow-up</option>
+    <option value="OTHER">Other</option>
+</select>
 
-                    <option value="">Select visit type</option>
-                    <option value="routine_checkup">Routine Check-up</option>
-                    <option value="illness">Illness</option>
-                    <option value="emergency">Emergency</option>
-                    <option value="follow_up">Follow-up</option>
-                    <option value="other">Other</option>
+<label for="editClinicalReason">Reason for Visit</label>
+<textarea id="editClinicalReason" rows="3"></textarea>
 
-                </select>
+<label for="editClinicalFindings">Clinical Findings</label>
+<textarea id="editClinicalFindings" rows="3"></textarea>
+
 
                 <label for="editClinicalDiagnosis">
                     Diagnosis (Optional)

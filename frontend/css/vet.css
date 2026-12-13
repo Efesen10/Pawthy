@@ -1697,6 +1697,53 @@ html[data-theme="dark"] body {
 html[data-theme="dark"] button {
     color: #FFFFFF;
 }
+/* Responsive availability calendar */
+#availabilityCalendar {
+    width: 100%;
+    overflow-x: auto;
+}
 
+#availabilityCalendar .availability-table {
+    min-width: 1050px;
+}
 
-.sidebar-brand img.pawthy-logo, .brand img.pawthy-logo, .pawthy-logo-lg { width: 52px !important; height: 52px !important; max-width: 52px !important; max-height: 52px !important; display: block; margin: 0 auto 8px; object-fit: contain; }
+#availabilityCalendar .availability-table th:first-child {
+    width: 65px;
+}
+
+#availabilityCalendar .calendar-slot {
+    font-size: 12px;
+    font-weight: 600;
+    height: auto;
+    min-height: 36px;
+    padding: 8px 4px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+#availabilityCalendar .calendar-slot[data-status="AVAILABLE"] {
+    background: #BFE0CD;
+    color: #095C46;
+}
+
+#availabilityCalendar .calendar-slot[data-status="BUSY"] {
+    background: #D9A5A5;
+    color: #742828;
+}
+
+#availabilityCalendar .calendar-slot[data-status="CLOSED"] {
+    background: #E5E7EB;
+    color: #555;
+}
+
+#availabilityCalendar .calendar-slot[data-status="MIXED"] {
+    background: #F2D9A6;
+    color: #624A20;
+}
+
+#availabilityCalendar td button:not(.calendar-slot) {
+    width: 100%;
+    font-size: 11px;
+    padding: 6px 2px;
+    margin-top: 4px;
+}
