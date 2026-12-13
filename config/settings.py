@@ -32,6 +32,8 @@ INSTALLED_APPS = [
     "rest_framework.authtoken",
     "accounts",
     "pets",
+    "clinic",
+    "vaccinations",
 ]
 
 MIDDLEWARE = [
