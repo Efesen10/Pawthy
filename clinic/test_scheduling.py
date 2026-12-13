@@ -104,3 +104,17 @@ class SchedulingTests(ApiHelpers, APITestCase):
         self.assertEqual(self.call("patch", path, self.vet_token, {
             "ends_at": (self.end + timedelta(minutes=1)).isoformat()}).status_code, 409)
         self.assertEqual(self.call("get", "/appointments", self.vet_token, {"limit": 1}).status_code, 200)
+
+
+    def test_optional_visit_category_and_pagination(self):
+        first = self.create(pets=[{"pet_id": str(self.pet.pk)}])
+        self.assertEqual(first.status_code, 201)
+        self.assertNotIn("visit_type", first.data["pets"][0])
+        second = self.create(starts_at=self.end.isoformat(), ends_at=(self.end + timedelta(minutes=30)).isoformat())
+        self.assertEqual(second.status_code, 201)
+        page = self.call("get", "/appointments", self.vet_token, {"limit": 1})
+        self.assertEqual(page.data["items"][0]["id"], first.data["id"])
+        self.assertTrue(page.data["next_cursor"])
+        next_page = self.call("get", "/appointments", self.vet_token, {"limit": 1, "cursor": page.data["next_cursor"]})
+        self.assertEqual(next_page.data["items"][0]["id"], second.data["id"])
+        self.assertIsNone(next_page.data["next_cursor"])

@@ -261,3 +261,17 @@ class ReminderTests(VaccinationBase):
     def test_requires_authentication(self):
         response = self.call("get", "/vaccination-reminders")
         self.assert_problem(response, 401, "UNAUTHORIZED")
+
+
+class VaccineCatalogueTests(ApiHelpers, APITestCase):
+    def setUp(self):
+        self.setup_clinic()
+
+    def test_catalogue_roles_and_manual_species(self):
+        self.assertEqual(self.call("get", "/species/CAT/vaccines").status_code, 401)
+        cat = self.call("get", "/species/CAT/vaccines", self.vet_token)
+        self.assertEqual(cat.status_code, 200)
+        self.assertEqual(cat.data, [{"name": "Rabies vaccine", "species_code": "CAT"}])
+        token = self.owner_token(self.owner, self.owner_temp)
+        self.assertEqual(self.call("get", "/species/OTHER/vaccines", token).data, [])
+        self.assertEqual(self.call("get", "/species/UNKNOWN/vaccines", token).status_code, 404)
