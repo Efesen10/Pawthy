@@ -981,6 +981,32 @@ if (vaccinationForm) {
             search.disabled = false;
             field("createVaccinationButton").disabled = false;
             render();
+
+            const params = new URLSearchParams(window.location.search);
+            const previousId = params.get("previous");
+
+            if (previousId) {
+                const record = records.find(r =>
+                    r.id === previousId &&
+                    r.pet_id === params.get("pet")
+                );
+
+                if (record) {
+                    field("createVaccinationButton").click();
+                    pet.value = record.pet_id;
+                    manual.value = record.vaccine_name;
+                    loadPrevious();
+                    previous.value = record.id;
+                }
+
+                params.delete("previous");
+                params.delete("pet");
+                history.replaceState(
+                    null, "",
+                    window.location.pathname +
+                    (params.size ? "?" + params.toString() : "")
+                );
+            }
         } catch (err) {
             table.replaceChildren();
             message.textContent = "Unable to load records: " + err.message;
@@ -2770,7 +2796,12 @@ if (document.getElementById("dashboardSection")) {
             ].includes(r.status);
 
             recordButton.onclick = () => {
-                window.location.href = "vet-vaccinations.html";
+                const params = new URLSearchParams({
+                    previous: r.id,
+                    pet: r.pet_id
+                });
+                window.location.href =
+                    "vet-vaccinations.html?" + params.toString();
             };
 
             modal.showModal();
