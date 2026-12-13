@@ -1,0 +1,26 @@
+# Sprint 3 P1 scheduling handoff — 13 December 2026
+
+Base: upstream develop 0927a9250a87fea772bc7acced2d1174139586e5. This proposal adds the missing US-11/12 scheduling backend to the existing clinic app; it does not replace the US-09/10 vaccination or clinic contact code. Review and CI required.
+
+## Routes (prefix /api/v1; no trailing slash)
+| Route | Methods | Role |
+|---|---|---|
+| /veterinarian/schedule | GET, PUT | veterinarian |
+| /availability/calendar | GET | public |
+| /availability/blocks | GET, POST | veterinarian |
+| /availability/blocks/{blockId} | PATCH, DELETE | veterinarian |
+| /busy-times | GET, POST | veterinarian |
+| /busy-times/{busyTimeId} | PATCH, DELETE | veterinarian |
+| /veterinarian/calendar | GET | veterinarian |
+| /appointments | GET, POST | vet writes; owner reads own |
+| /appointments/{appointmentId} | GET, PATCH | vet writes; owner reads own |
+
+Weekly schedule example: {"timezone":"Europe/Istanbul","periods":[{"day_of_week":1,"start_time":"09:00","end_time":"17:00"}]}. Empty schedule means closed, not an assumed opening time.
+
+Availability block example: {"starts_at":"2026-12-14T10:00:00+03:00","ends_at":"2026-12-14T11:00:00+03:00","status":"BUSY","note":"private"}. Public calendar GET ?view=day&from=2026-12-14T00:00:00%2B03:00&to=2026-12-15T00:00:00%2B03:00. Public intervals expose status and times only; clinic_phone_number is public. Vet calendar GET ?view=week&date=2026-12-14. Bounds use half-open intervals.
+
+Appointment input: {"owner_id":"<existing owner ID>","starts_at":"2026-12-14T09:00:00+03:00","ends_at":"2026-12-14T09:30:00+03:00","pets":[{"pet_id":"<existing pet UUID>","visit_type":"ROUTINE_CHECKUP"}]}. Vet only; active pets must belong to selected owner, duration >=10 minutes, no duplicate pet, no overlaps or unavailable intervals. Cancellation PATCH {"status":"CANCELLED"} retains history and frees time. Owner response omits appointment-level private notes/owner name; public calendar never includes appointment data. GET list returns items/next_cursor sorted earliest first. Offset timestamps required. 401/403/404/422/409 follow existing problem format. Weekly/blocks changes preserve existing appointments.
+
+Implementation conventions needing review: no automatic slots, empty schedule closed; maximum public query and appointment span seven days; explicit overlapping blocks rejected; legacy BUSY overrides available; optional visit_type omitted if not supplied (OpenAPI AppointmentPetInput permits omission but output schema currently lists it required; PO/API review required). A seeded singleton schedule row serializes mutations on MySQL; concurrency on SQLite and MySQL runtime need separate verification. No UI changes in this scheduling commit; vet/owner UI integration and browser demo remain required.
+
+Verification: migration, Django check, automated suite, coverage, browser E2E and MySQL must be verified on this revision. Existing upstream CI 97 tests/97% does not prove this revision.
