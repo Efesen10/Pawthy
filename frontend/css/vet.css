@@ -1394,3 +1394,6 @@ footer {
         margin-top: 12px;
     }
 }
+
+
+.sidebar-brand img.pawthy-logo, .brand img.pawthy-logo, .pawthy-logo-lg { width: 52px !important; height: 52px !important; max-width: 52px !important; max-height: 52px !important; display: block; margin: 0 auto 8px; object-fit: contain; }

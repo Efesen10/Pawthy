@@ -9,10 +9,13 @@
 </head>
 <body>
   <header class="topbar">
-    <a href="index.html" class="brand-link"><img src="assets/pawthy-logo.png" alt="Pawthy" class="pawthy-logo pawthy-logo-sm">Pawthy <span style="font-size:0.85rem; font-weight:500; color:var(--muted);">| Owner Portal</span></a>
+    <a href="index.html" class="brand-link">
+      <img src="assets/pawthy-logo.png" alt="Pawthy" class="pawthy-logo pawthy-logo-sm" />
+      Pawthy <span style="font-size:0.85rem; font-weight:500; color:var(--muted);">| Owner Portal</span>
+    </a>
     <div class="topbar-actions">
       <span id="owner-name-label" style="font-size:0.9rem; font-weight:700;"></span>
-      <button id="theme-toggle" type="button" class="btn btn-secondary">🌙 Dark</button>
+      <button id="theme-toggle" type="button" class="btn btn-secondary">Dark</button>
       <button id="logout-btn" type="button" class="btn btn-danger">Sign Out</button>
     </div>
   </header>
@@ -31,14 +34,14 @@
     </section>
 
     <nav class="nav-tabs">
-      <button type="button" class="tab-btn active" data-tab="tab-profile">Pet Profile & Photos</button>
+      <button type="button" class="tab-btn active" data-tab="tab-profile">Pet Profile &amp; Photos</button>
       <button type="button" class="tab-btn" data-tab="tab-journal">Daily Health Log</button>
       <button type="button" class="tab-btn" data-tab="tab-medical">Medical Records</button>
-      <button type="button" class="tab-btn" data-tab="tab-vaccines">Vaccinations & Reminders</button>
+      <button type="button" class="tab-btn" data-tab="tab-vaccines">Vaccinations &amp; Reminders</button>
       <button type="button" class="tab-btn" data-tab="tab-appointments">My Appointments</button>
     </nav>
 
-    <!-- SEKME 1: PET PROFİLİ -->
+    <!-- TAB 1: PET PROFILE -->
     <section id="tab-profile" class="tab-panel">
       <div id="no-pet-msg" class="card hidden">
         <div class="empty-state-box">
@@ -68,45 +71,45 @@
           <div class="info-row"><span class="info-label">Microchip</span><span id="pet-microchip">—</span></div>
 
           <div style="margin-top:16px;">
-            <button type="button" id="toggle-archive-btn" class="btn btn-secondary" style="width:100%;">
-              Archive Pet
+            <button type="button" id="toggle-archive-btn" class="btn btn-secondary" style="width:100%; opacity:0.6; cursor:not-allowed;" disabled title="Archive toggle is deferred beyond P0 MVP">
+              Archive Pet (Coming in P1)
             </button>
           </div>
         </div>
 
         <div style="display:flex; flex-direction:column; gap:20px;">
-          <div class="card">
-            <h3 style="color:var(--primary); margin-bottom:10px;">Personal Notes & Care Preferences</h3>
+          <div class="card" style="opacity:0.75;">
+            <h3 style="color:var(--primary); margin-bottom:10px;">Personal Notes &amp; Care Preferences <span class="badge badge-info" style="font-size:0.72rem;">P1</span></h3>
             <form id="personal-details-form">
               <div class="form-group">
                 <label for="personal_notes">Your Private Notes (Diet, habits, routines)</label>
-                <textarea id="personal_notes" class="form-control" rows="3" placeholder="e.g. Eats twice a day..."></textarea>
+                <textarea id="personal_notes" class="form-control" rows="3" placeholder="Private notes will be available in P1..." disabled></textarea>
               </div>
-              <button type="submit" class="btn btn-primary">Save Notes</button>
+              <button type="submit" class="btn btn-primary" disabled style="opacity:0.6; cursor:not-allowed;">Save Notes (Coming in P1)</button>
             </form>
           </div>
 
-          <div class="card">
-            <h3 style="color:var(--primary); margin-bottom:10px;">Personal Photo Gallery</h3>
+          <div class="card" style="opacity:0.75;">
+            <h3 style="color:var(--primary); margin-bottom:10px;">Personal Photo Gallery <span class="badge badge-info" style="font-size:0.72rem;">P1</span></h3>
             <form id="photo-upload-form" style="display:flex; gap:10px; align-items:center;">
-              <input type="file" id="pet-photo-input" accept="image/*" class="form-control" required />
-              <button type="submit" class="btn btn-primary">Upload</button>
+              <input type="file" id="pet-photo-input" accept="image/*" class="form-control" disabled />
+              <button type="submit" class="btn btn-primary" disabled style="opacity:0.6; cursor:not-allowed;">Upload</button>
             </form>
-            <div id="pet-photos-grid" class="photo-grid"></div>
+            <div id="pet-photos-grid" class="photo-grid" style="margin-top:12px;"></div>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- SEKME 2: GÜNLÜK SAĞLIK GÜNLÜĞÜ -->
+    <!-- TAB 2: DAILY HEALTH LOG -->
     <section id="tab-journal" class="tab-panel hidden">
       <div class="two-col-grid">
         <div class="card">
-          <h3 style="color:var(--primary); margin-bottom:12px;">Log Daily Health Observation</h3>
+          <h3 id="obs-form-title" style="color:var(--primary); margin-bottom:12px;">Log Daily Health Observation</h3>
           <form id="observation-form">
             <div class="form-group">
-              <label for="observed_at">Date & Time</label>
-              <input type="datetime-local" id="observed_at" class="form-control" required />
+              <label for="observed_at">Date &amp; Time</label>
+              <input type="datetime-local" id="observed_at" class="form-control" />
             </div>
 
             <div class="form-group" style="background:var(--mint); padding:10px 12px; border-radius:10px;">
@@ -125,7 +128,10 @@
               <textarea id="obs_notes" class="form-control" rows="2" placeholder="Optional context..."></textarea>
             </div>
 
-            <button type="submit" class="btn btn-primary">Save Entry</button>
+            <div style="display:flex; gap:10px;">
+              <button type="submit" id="obs-submit-btn" class="btn btn-primary">Save Entry</button>
+              <button type="button" id="obs-cancel-edit-btn" class="btn btn-secondary hidden">Cancel Edit</button>
+            </div>
           </form>
         </div>
 
@@ -138,7 +144,7 @@
       </div>
     </section>
 
-    <!-- SEKME 3: TIBBİ KAYITLAR -->
+    <!-- TAB 3: MEDICAL RECORDS -->
     <section id="tab-medical" class="tab-panel hidden">
       <div class="card">
         <h3 style="color:var(--primary); margin-bottom:4px;">Clinical Medical Records (Read-Only)</h3>
@@ -149,27 +155,24 @@
       </div>
     </section>
 
-    <!-- SEKME 4: AŞILAR & HATIRLATICILAR -->
+    <!-- TAB 4: VACCINATIONS & REMINDERS (DEFERRED P1) -->
     <section id="tab-vaccines" class="tab-panel hidden">
       <div class="two-col-grid">
         <div class="card">
-          <h3 style="color:var(--primary); margin-bottom:12px;">Upcoming & Overdue Reminders</h3>
-          <div id="vaccine-reminders-list"></div>
+          <h3 style="color:var(--primary); margin-bottom:12px;">Vaccination History <span class="badge badge-info" style="font-size:0.72rem;">P1</span></h3>
+          <div id="vaccine-history-list"></div>
         </div>
         <div class="card">
-          <h3 style="color:var(--primary); margin-bottom:12px;">Vaccination History</h3>
-          <div id="vaccine-history-list"></div>
+          <h3 style="color:var(--primary); margin-bottom:12px;">Upcoming &amp; Overdue Reminders <span class="badge badge-info" style="font-size:0.72rem;">P1</span></h3>
+          <div id="vaccine-reminders-list"></div>
         </div>
       </div>
     </section>
 
-    <!-- SEKME 5: RANDEVULARIM -->
+    <!-- TAB 5: MY APPOINTMENTS (DEFERRED P1) -->
     <section id="tab-appointments" class="tab-panel hidden">
       <div class="card">
-        <h3 style="color:var(--primary); margin-bottom:4px;">My Clinic Appointments</h3>
-        <p style="font-size:0.85rem; color:var(--muted); margin-bottom:16px;">
-          To book or reschedule an appointment, please call the clinic directly.
-        </p>
+        <h3 style="color:var(--primary); margin-bottom:12px;">My Appointments <span class="badge badge-info" style="font-size:0.72rem;">P1</span></h3>
         <div id="appointments-list"></div>
       </div>
     </section>
