@@ -2638,8 +2638,18 @@ if (document.getElementById("dashboardSection")) {
         petCount.textContent = "...";
         recordCount.textContent = "...";
 
-        appointmentCount.textContent = "—";
-        appointmentCount.title = "Appointment service is not available yet.";
+        appointmentCount.textContent = "...";
+        appointmentCount.title = "Upcoming confirmed appointments";
+
+        try {
+            const appointments = await p1All("/appointments", {
+                status: "CONFIRMED", from: new Date().toISOString()
+            });
+            appointmentCount.textContent = appointments.length;
+        } catch (error) {
+            appointmentCount.textContent = "—";
+            appointmentCount.title = error.message || "Unable to load appointments.";
+        }
 
         try {
             const owners = await fetchDashboardItems("/pet-owners");
