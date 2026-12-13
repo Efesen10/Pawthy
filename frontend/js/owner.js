@@ -25,7 +25,6 @@ function escapeHtml(value) {
     .replaceAll("'", "&#39;");
 }
 
-const escapeHtml = value => String(value ?? "").replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
 async function allItems(path) {
   let cursor = null;
   const items = [];
@@ -276,28 +275,7 @@ document.getElementById("toggle-archive-btn").addEventListener("click", async ()
   } catch (err) {
     showAlert(err?.detail || "Could not update archive status.");
   }
-
-  const vacHist = document.getElementById("vaccine-history-list");
-  if (vacHist) {
-    vacHist.innerHTML = emptyStateHtml(
-      "Vaccination records and reminders are scheduled for P1 (not yet available in P0 API)."
-    );
-  }
-
-  const vacRem = document.getElementById("vaccine-reminders-list");
-  if (vacRem) {
-    vacRem.innerHTML = emptyStateHtml(
-      "Vaccination reminders will appear once P1 vaccination endpoints are enabled."
-    );
-  }
-
-  const appEl = document.getElementById("appointments-list");
-  if (appEl) {
-    appEl.innerHTML = emptyStateHtml(
-      "Appointment scheduling is scheduled for P1 (not yet available in P0 API)."
-    );
-  }
-}
+});
 
 async function loadSymptoms() {
   const container = document.getElementById("symptoms-container");
@@ -488,7 +466,7 @@ document.getElementById("observation-form").addEventListener("submit", async (e)
         entry.custom_description = customDesc;
       }
       observations.push(entry);
-    }
+    });
   }
 
   if (!normalNoConcerns && observations.length === 0 && !notes) {
