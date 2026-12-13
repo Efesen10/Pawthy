@@ -1,6 +1,6 @@
 from django.urls import path
 
-from .views import (MedicalRecordListView, ObservationDetailView, ObservationListView, OwnerPetsView,
+from .views import (MedicalRecordDetailView, MedicalRecordListView, ObservationDetailView, ObservationListView, OwnerPetsView,
                     PetDetailView, PetListView, SpeciesView, SymptomsView)
 
 urlpatterns = [
@@ -12,4 +12,5 @@ urlpatterns = [
     path("pets/<str:pet_id>/observations", ObservationListView.as_view()),
     path("pets/<str:pet_id>/observations/<str:observation_id>", ObservationDetailView.as_view()),
     path("pets/<str:pet_id>/medical-records", MedicalRecordListView.as_view()),
+    path("pets/<str:pet_id>/medical-records/<str:record_id>", MedicalRecordDetailView.as_view()),
 ]
