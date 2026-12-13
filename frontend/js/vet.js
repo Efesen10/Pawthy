@@ -1941,18 +1941,23 @@ if (workingHoursForm) {
 
 // Clinic Contact Number
 
+
 const clinicContactForm = document.getElementById("clinicContactForm");
 
 if (clinicContactForm) {
+    const field = id => document.getElementById(id);
+    const modal = field("clinicContactModal");
+    const phone = field("clinicPhoneInput");
+    const error = field("clinicContactError");
+    const save = field("saveClinicContactButton");
+    const display = field("clinicPhoneDisplay");
+    const edit = field("editClinicContactButton");
 
-    const modal = document.getElementById("clinicContactModal");
-    const phone = document.getElementById("clinicPhoneInput");
-    const error = document.getElementById("clinicContactError");
+    let contact = {};
+    let saving = false;
 
     function validateClinicPhone() {
-
         const normalized = phone.value.replace(/[\s()-]/g, "");
-
         const valid = /^\+?\d{7,15}$/.test(normalized);
 
         phone.setCustomValidity(
@@ -1965,51 +1970,65 @@ if (clinicContactForm) {
             ? ""
             : "Please enter a valid phone number.";
 
+        save.disabled = !valid || saving;
         return valid;
-
     }
 
-    document.getElementById("editClinicContactButton")
-        .addEventListener("click", () => {
+    async function loadContact() {
+        edit.disabled = true;
 
-            const currentPhone = document
-                .getElementById("clinicPhoneDisplay")
-                .textContent.trim();
+        try {
+            contact = await apiRequest("/clinic/contact");
+            display.textContent = contact.phone_number || "—";
+            edit.disabled = false;
+        } catch (err) {
+            display.textContent = "Unable to load clinic contact.";
+        }
+    }
 
-            phone.value = currentPhone === "—"
-                ? ""
-                : currentPhone;
-
-            phone.setCustomValidity("");
-            error.textContent = "";
-
-            modal.showModal();
-
-        });
+    edit.addEventListener("click", () => {
+        phone.value = contact.phone_number || "";
+        error.textContent = "";
+        validateClinicPhone();
+        modal.showModal();
+    });
 
     phone.addEventListener("input", validateClinicPhone);
 
-    document.getElementById("cancelClinicContactButton")
-        .addEventListener("click", () => {
+    field("cancelClinicContactButton")
+        .addEventListener("click", () => modal.close());
 
-            modal.close();
-
-        });
-
-    clinicContactForm.addEventListener("submit", event => {
-
+    clinicContactForm.addEventListener("submit", async event => {
         event.preventDefault();
 
-        if (validateClinicPhone()) {
+        if (saving || !validateClinicPhone()) return;
 
-            error.textContent =
-                "Backend integration is pending.";
+        saving = true;
+        save.disabled = true;
 
+        try {
+            contact = await apiRequest("/clinic/contact", {
+                method: "PATCH",
+                body: JSON.stringify({
+                    phone_number: phone.value.trim(),
+                    display_message: contact.display_message || ""
+                })
+            });
+
+            display.textContent = contact.phone_number;
+            modal.close();
+            alert("Clinic contact updated successfully.");
+        } catch (err) {
+            error.textContent = err.message;
+        } finally {
+            saving = false;
+            save.disabled = false;
         }
-
     });
 
+    loadContact();
 }
+
 // Shared Pawthy theme
 const savedTheme = localStorage.getItem("pawthy_theme") || "light";
 document.documentElement.setAttribute("data-theme", savedTheme);
