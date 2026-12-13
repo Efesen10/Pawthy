@@ -215,3 +215,23 @@ class MedicalRecordListView(ProtectedView):
         serializer.is_valid(raise_exception=True)
         record = serializer.save(pet=pet, veterinarian=request.user)
         return Response(MedicalRecordSerializer(record).data, status=status.HTTP_201_CREATED)
+
+
+class MedicalRecordDetailView(ProtectedView):
+    write_roles = (User.Role.VET,)
+
+    def patch(self, request, pet_id, record_id):
+        pet = get_pet(request.user, pet_id)
+        try:
+            key = uuid.UUID(str(record_id))
+        except (TypeError, ValueError, AttributeError):
+            raise NotFound()
+        record = MedicalRecord.objects.filter(
+            pk=key, pet=pet, deleted_at__isnull=True
+        ).first()
+        if record is None:
+            raise NotFound()
+        serializer = MedicalRecordInputSerializer(record, data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        return Response(MedicalRecordSerializer(record).data)
