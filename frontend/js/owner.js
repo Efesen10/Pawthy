@@ -1,4 +1,4 @@
-import { apiFetch, API_BASE_URL, getToken } from "./api.js";
+import { apiFetch } from "./api.js";
 import { requireRole, logout, initTheme } from "./auth.js";
 
 const session = requireRole("PET_OWNER");
@@ -13,6 +13,17 @@ document.getElementById("logout-btn").addEventListener("click", logout);
 const alertBox = document.getElementById("dash-alert");
 let pets = [];
 let selectedPet = null;
+let editingObservationId = null;
+
+function escapeHtml(value) {
+  if (value === null || value === undefined) return "";
+  return String(value)
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#39;");
+}
 
 const escapeHtml = value => String(value ?? "").replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
 async function allItems(path) {
@@ -46,7 +57,13 @@ function getSpeciesAvatarSvg(speciesCode, size = 18) {
 function emptyStateHtml(text) {
   return `<div class="empty-state-box">
     <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="4" r="2"/><circle cx="18" cy="8" r="2"/><circle cx="20" cy="16" r="2"/><path d="M9 10a5 5 0 0 1 5 5v3.5a3.5 3.5 0 0 1-6.84 1.045Q6.52 17.48 4.46 16.84A3.5 3.5 0 0 1 5.5 10Z"/></svg>
-    <p>${text}</p>
+    <p>${escapeHtml(text)}</p>
+  </div>`;
+}
+
+function errorStateHtml(text) {
+  return `<div class="empty-state-box" style="border-color: var(--danger); color: var(--danger);">
+    <p>${escapeHtml(text)}</p>
   </div>`;
 }
 
@@ -58,6 +75,67 @@ function showAlert(msg, type = "error") {
 
 function clearAlert() {
   alertBox.className = "alert";
+}
+
+function toIsoWithLocalOffset(localDateTimeValue) {
+  if (!localDateTimeValue) return null;
+  const dateObj = new Date(localDateTimeValue);
+  if (Number.isNaN(dateObj.getTime())) return null;
+
+  const tzOffsetMinutes = -dateObj.getTimezoneOffset();
+  const sign = tzOffsetMinutes >= 0 ? "+" : "-";
+  const absOffset = Math.abs(tzOffsetMinutes);
+  const pad = (n) => String(n).padStart(2, "0");
+
+  const year = dateObj.getFullYear();
+  const month = pad(dateObj.getMonth() + 1);
+  const day = pad(dateObj.getDate());
+  const hours = pad(dateObj.getHours());
+  const minutes = pad(dateObj.getMinutes());
+  const seconds = pad(dateObj.getSeconds());
+  const offsetHours = pad(Math.floor(absOffset / 60));
+  const offsetMins = pad(absOffset % 60);
+
+  return `${year}-${month}-${day}T${hours}:${minutes}:${seconds}${sign}${offsetHours}:${offsetMins}`;
+}
+
+function toDatetimeLocalValue(isoString) {
+  if (!isoString) return "";
+  const d = new Date(isoString);
+  if (Number.isNaN(d.getTime())) return "";
+  d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+  return d.toISOString().slice(0, 16);
+}
+
+async function fetchAllPaginated(basePath, queryParams = {}) {
+  const allItems = [];
+  let cursor = null;
+
+  do {
+    const params = new URLSearchParams();
+    Object.entries(queryParams).forEach(([k, v]) => {
+      if (v !== undefined && v !== null && v !== "") {
+        params.set(k, String(v));
+      }
+    });
+    if (cursor) {
+      params.set("cursor", cursor);
+    }
+    const qs = params.toString();
+    const url = qs ? `${basePath}?${qs}` : basePath;
+    const data = await apiFetch(url);
+
+    if (Array.isArray(data)) {
+      allItems.push(...data);
+      break;
+    }
+
+    const pageItems = data?.items || [];
+    allItems.push(...pageItems);
+    cursor = data?.next_cursor || null;
+  } while (cursor);
+
+  return allItems;
 }
 
 document.querySelectorAll(".tab-btn").forEach((btn) => {
@@ -88,14 +166,18 @@ async function loadPets() {
     document.getElementById("no-pet-msg").classList.add("hidden");
     document.getElementById("pet-profile-content").classList.remove("hidden");
 
-    if (!selectedPet || !pets.some((p) => p.id === selectedPet.id)) {
+    if (!selectedPet || !pets.some((p) => String(p.id) === String(selectedPet.id))) {
       selectedPet = pets[0];
+    } else {
+      selectedPet = pets.find((p) => String(p.id) === String(selectedPet.id));
     }
 
     renderPetPills();
     await loadAllSelectedPetData();
   } catch (err) {
-    showAlert(err?.detail || "Could not load your pets.");
+    pillsContainer.innerHTML = "";
+    document.getElementById("pet-profile-content").classList.add("hidden");
+    showAlert(err?.detail || "Could not load your pets from the server.");
   }
 }
 
@@ -118,6 +200,7 @@ function renderPetPills() {
   pillsContainer.querySelectorAll(".pet-pill").forEach((btn) => {
     btn.addEventListener("click", async () => {
       selectedPet = pets.find((p) => String(p.id) === btn.dataset.petId);
+      resetObservationForm();
       renderPetPills();
       await loadAllSelectedPetData();
     });
@@ -140,11 +223,19 @@ function renderPetProfile() {
   const p = selectedPet;
   const isArchived = p.archived_by_owner;
 
-  document.getElementById("pet-title-name").textContent = p.name;
+  document.getElementById("pet-title-name").textContent = p.name || "Pet Details";
   const avatarLg = document.getElementById("pet-avatar-lg");
   if (avatarLg) avatarLg.innerHTML = getSpeciesAvatarSvg(p.species_code, 26);
+
   const subBreed = document.getElementById("pet-subtitle-breed");
-  if (subBreed) subBreed.textContent = [p.species_code, p.breed].filter(Boolean).join(" ? ");
+  if (subBreed) {
+    const speciesLabel =
+      p.species_code === "OTHER" && p.other_species_name
+        ? `OTHER (${p.other_species_name})`
+        : p.species_code;
+    subBreed.textContent = [speciesLabel, p.breed].filter(Boolean).join(" • ");
+  }
+
   const badge = document.getElementById("pet-status-badge");
   badge.textContent = isArchived ? "ARCHIVED" : p.clinical_status || "—";
   badge.className = `badge ${isArchived ? "badge-warning" : "badge-success"}`;
@@ -185,95 +276,39 @@ document.getElementById("toggle-archive-btn").addEventListener("click", async ()
   } catch (err) {
     showAlert(err?.detail || "Could not update archive status.");
   }
-});
 
-async function loadPersonalDetails() {
-  try {
-    const data = await apiFetch(`/pets/${selectedPet.id}/personal-details`);
-    document.getElementById("personal_notes").value = data.notes || data.personal_notes || "";
-  } catch {
-    document.getElementById("personal_notes").value = "";
+  const vacHist = document.getElementById("vaccine-history-list");
+  if (vacHist) {
+    vacHist.innerHTML = emptyStateHtml(
+      "Vaccination records and reminders are scheduled for P1 (not yet available in P0 API)."
+    );
+  }
+
+  const vacRem = document.getElementById("vaccine-reminders-list");
+  if (vacRem) {
+    vacRem.innerHTML = emptyStateHtml(
+      "Vaccination reminders will appear once P1 vaccination endpoints are enabled."
+    );
+  }
+
+  const appEl = document.getElementById("appointments-list");
+  if (appEl) {
+    appEl.innerHTML = emptyStateHtml(
+      "Appointment scheduling is scheduled for P1 (not yet available in P0 API)."
+    );
   }
 }
-
-document.getElementById("personal-details-form").addEventListener("submit", async (e) => {
-  e.preventDefault();
-  try {
-    await apiFetch(`/pets/${selectedPet.id}/personal-details`, {
-      method: "PATCH",
-      body: { notes: document.getElementById("personal_notes").value },
-    });
-    showAlert("Personal notes saved.", "success");
-  } catch (err) {
-    showAlert(err?.detail || "Could not save personal notes.");
-  }
-});
-
-async function loadPetPhotos() {
-  const grid = document.getElementById("pet-photos-grid");
-  try {
-    const data = await apiFetch(`/pets/${selectedPet.id}/photos`);
-    const photos = Array.isArray(data) ? data : data.items || data.photos || [];
-    if (photos.length === 0) {
-      grid.innerHTML = emptyStateHtml("No personal photos uploaded yet.");
-      return;
-    }
-    grid.innerHTML = photos
-      .map(
-        (ph) => `
-        <div class="photo-card">
-          <img src="${ph.image_url || ph.url}" alt="Pet photo" />
-          <button type="button" class="photo-del-btn" data-photo-id="${ph.id}">✕</button>
-        </div>
-      `
-      )
-      .join("");
-
-    grid.querySelectorAll(".photo-del-btn").forEach((btn) => {
-      btn.addEventListener("click", async () => {
-        try {
-          await apiFetch(`/pets/${selectedPet.id}/photos/${btn.dataset.photoId}`, {
-            method: "DELETE",
-          });
-          await loadPetPhotos();
-        } catch (err) {
-          showAlert(err?.detail || "Could not delete photo.");
-        }
-      });
-    });
-  } catch {
-    grid.innerHTML = "";
-  }
-}
-
-document.getElementById("photo-upload-form").addEventListener("submit", async (e) => {
-  e.preventDefault();
-  const fileInput = document.getElementById("pet-photo-input");
-  if (!fileInput.files[0]) return;
-
-  const formData = new FormData();
-  formData.append("image", fileInput.files[0]);
-
-  try {
-    const res = await fetch(`${API_BASE_URL}/pets/${selectedPet.id}/photos`, {
-      method: "POST",
-      headers: { Authorization: `Bearer ${getToken()}` },
-      body: formData,
-    });
-    if (!res.ok) throw await res.json();
-    fileInput.value = "";
-    showAlert("Photo uploaded.", "success");
-    await loadPetPhotos();
-  } catch (err) {
-    showAlert(err?.detail || "Photo upload failed.");
-  }
-});
 
 async function loadSymptoms() {
   const container = document.getElementById("symptoms-container");
   try {
     const data = await apiFetch("/symptoms");
-    const catalog = Array.isArray(data) ? data : data.items || data.symptoms || [];
+    const catalog = Array.isArray(data) ? data : data?.items || [];
+
+    if (catalog.length === 0) {
+      container.innerHTML = emptyStateHtml("No symptom categories returned by server.");
+      return;
+    }
 
     const grouped = catalog.reduce((acc, item) => {
       const cat = item.category || "OTHER";
@@ -283,14 +318,17 @@ async function loadSymptoms() {
     }, {});
 
     container.innerHTML = Object.entries(grouped)
-      .map(
-        ([category, items]) => `
+      .map(([category, items]) => {
+        const safeCat = escapeHtml(category);
+        return `
         <div class="symptom-category">
-          <h4>${category.replaceAll("_", " ")}</h4>
+          <h4>${escapeHtml(category.replaceAll("_", " "))}</h4>
           <div class="symptom-options">
             ${items
               .map((s) => {
-                const isOther = s.code.endsWith("_OTHER");
+                const safeCode = escapeHtml(s.code);
+                const isOther = String(s.code || "").endsWith("_OTHER");
+                const displayName = escapeHtml(s.display_name || s.label || s.name || s.code);
                 return `
                   <div>
                     <label class="symptom-check">
@@ -299,7 +337,7 @@ async function loadSymptoms() {
                     </label>
                     ${
                       isOther
-                        ? `<input type="text" class="form-control other-desc-input hidden" data-for-code="${s.code}" placeholder="Describe symptom..." style="margin-top:6px; font-size:0.85rem;" />`
+                        ? `<input type="text" class="form-control other-desc-input hidden" data-for-code="${safeCode}" placeholder="Describe symptom..." style="margin-top:6px; font-size:0.85rem;" />`
                         : ""
                     }
                   </div>
@@ -308,20 +346,27 @@ async function loadSymptoms() {
               .join("")}
           </div>
         </div>
-      `
-      )
+      `;
+      })
       .join("");
 
     container.querySelectorAll(".symptom-checkbox").forEach((cb) => {
       cb.addEventListener("change", () => {
         if (cb.dataset.isOther === "true") {
-          const input = container.querySelector(`.other-desc-input[data-for-code="${cb.value}"]`);
-          if (input) input.classList.toggle("hidden", !cb.checked);
+          const input = container.querySelector(
+            `.other-desc-input[data-for-code="${CSS.escape(cb.value)}"]`
+          );
+          if (input) {
+            input.classList.toggle("hidden", !cb.checked);
+            if (!cb.checked) input.value = "";
+          }
         }
       });
     });
-  } catch {
-    container.innerHTML = `<p style="color:var(--danger);">Could not load symptom catalog.</p>`;
+  } catch (err) {
+    container.innerHTML = errorStateHtml(
+      err?.detail || "Could not load symptom catalog from server."
+    );
   }
 }
 
@@ -345,11 +390,85 @@ function setDefaultObservedAt() {
   document.getElementById("observed_at").value = now.toISOString().slice(0, 16);
 }
 
+function resetObservationForm() {
+  editingObservationId = null;
+  const submitBtn = document.getElementById("obs-submit-btn");
+  const cancelBtn = document.getElementById("obs-cancel-edit-btn");
+  const formTitle = document.getElementById("obs-form-title");
+  if (submitBtn) submitBtn.textContent = "Save Entry";
+  if (cancelBtn) cancelBtn.classList.add("hidden");
+  if (formTitle) formTitle.textContent = "Log Daily Health Observation";
+
+  document.getElementById("normal_no_concerns").checked = false;
+  document.getElementById("obs_notes").value = "";
+  document.querySelectorAll(".symptom-checkbox").forEach((cb) => {
+    cb.checked = false;
+    cb.disabled = false;
+  });
+  document.querySelectorAll(".other-desc-input").forEach((inp) => {
+    inp.value = "";
+    inp.classList.add("hidden");
+  });
+  setDefaultObservedAt();
+}
+
+const cancelEditBtn = document.getElementById("obs-cancel-edit-btn");
+if (cancelEditBtn) {
+  cancelEditBtn.addEventListener("click", () => {
+    clearAlert();
+    resetObservationForm();
+  });
+}
+
+function populateObservationForEdit(obs) {
+  resetObservationForm();
+  editingObservationId = obs.id;
+
+  const submitBtn = document.getElementById("obs-submit-btn");
+  const cancelBtn = document.getElementById("obs-cancel-edit-btn");
+  const formTitle = document.getElementById("obs-form-title");
+  if (submitBtn) submitBtn.textContent = "Update Entry";
+  if (cancelBtn) cancelBtn.classList.remove("hidden");
+  if (formTitle) formTitle.textContent = "Edit Health Observation";
+
+  document.getElementById("observed_at").value = toDatetimeLocalValue(obs.observed_at);
+  document.getElementById("obs_notes").value = obs.notes || "";
+
+  if (obs.normal_no_concerns) {
+    const normalCb = document.getElementById("normal_no_concerns");
+    normalCb.checked = true;
+    normalCb.dispatchEvent(new Event("change"));
+  } else {
+    (obs.observations || []).forEach((item) => {
+      const cb = document.querySelector(
+        `.symptom-checkbox[value="${CSS.escape(item.symptom_code)}"]`
+      );
+      if (cb) {
+        cb.checked = true;
+        cb.dispatchEvent(new Event("change"));
+        if (cb.dataset.isOther === "true" && item.custom_description) {
+          const inp = document.querySelector(
+            `.other-desc-input[data-for-code="${CSS.escape(item.symptom_code)}"]`
+          );
+          if (inp) inp.value = item.custom_description;
+        }
+      }
+    });
+  }
+
+  document.getElementById("observation-form").scrollIntoView({ behavior: "smooth" });
+}
+
 document.getElementById("observation-form").addEventListener("submit", async (e) => {
   e.preventDefault();
   clearAlert();
 
-  const rawDate = document.getElementById("observed_at").value;
+  if (!selectedPet) {
+    showAlert("Please select a pet first.");
+    return;
+  }
+
+  const rawDate = document.getElementById("observed_at").value.trim();
   const normalNoConcerns = document.getElementById("normal_no_concerns").checked;
   const notes = document.getElementById("obs_notes").value.trim();
 
@@ -358,17 +477,32 @@ document.getElementById("observation-form").addEventListener("submit", async (e)
     document.querySelectorAll(".symptom-checkbox:checked").forEach((cb) => {
       const entry = { category: cb.dataset.category, symptom_code: cb.value };
       if (cb.dataset.isOther === "true") {
-        const descInput = document.querySelector(`.other-desc-input[data-for-code="${cb.value}"]`);
-        entry.custom_description = descInput ? descInput.value.trim() : "";
+        const descInput = document.querySelector(
+          `.other-desc-input[data-for-code="${CSS.escape(cb.value)}"]`
+        );
+        const customDesc = descInput ? descInput.value.trim() : "";
+        if (!customDesc) {
+          showAlert("Please enter a custom description for selected 'Other' symptom.");
+          return;
+        }
+        entry.custom_description = customDesc;
       }
       observations.push(entry);
-    });
+    }
   }
 
   if (!normalNoConcerns && observations.length === 0 && !notes) {
     showAlert("Please select a symptom, check 'Normal / No Concerns', or enter a note.");
     return;
   }
+
+  const isoObservedAt = toIsoWithLocalOffset(rawDate);
+  const payload = {
+    ...(isoObservedAt ? { observed_at: isoObservedAt } : {}),
+    normal_no_concerns: normalNoConcerns,
+    observations,
+    ...(notes ? { notes } : editingObservationId ? { notes: "" } : {}),
+  };
 
   try {
     if (!selectedPet) return;
@@ -427,8 +561,11 @@ async function loadObservations() {
         return `
           <div class="record-item">
             <div class="record-header">
-              <strong>${new Date(obs.observed_at).toLocaleString("tr-TR")}</strong>
-              <button type="button" class="btn btn-danger del-obs-btn" data-obs-id="${obs.id}" style="padding:4px 10px; font-size:0.8rem;">Delete</button>
+              <strong>${escapeHtml(new Date(obs.observed_at).toLocaleString("tr-TR"))}</strong>
+              <div style="display:flex; gap:6px;">
+                <button type="button" class="btn btn-secondary edit-obs-btn" data-obs-id="${escapeHtml(obs.id)}" style="padding:4px 10px; font-size:0.8rem;">Edit</button>
+                <button type="button" class="btn btn-danger del-obs-btn" data-obs-id="${escapeHtml(obs.id)}" style="padding:4px 10px; font-size:0.8rem;">Delete</button>
+              </div>
             </div>
             <div style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:6px;">${tags}</div>
             ${obs.notes ? `<p style="font-size:0.88rem; color:var(--muted);">${escapeHtml(obs.notes)}</p>` : ""}
@@ -437,20 +574,33 @@ async function loadObservations() {
       })
       .join("");
 
+    listEl.querySelectorAll(".edit-obs-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const target = items.find((item) => String(item.id) === btn.dataset.obsId);
+        if (target) populateObservationForEdit(target);
+      });
+    });
+
     listEl.querySelectorAll(".del-obs-btn").forEach((btn) => {
       btn.addEventListener("click", async () => {
         try {
           await apiFetch(`/pets/${selectedPet.id}/observations/${btn.dataset.obsId}`, {
             method: "DELETE",
           });
+          if (String(editingObservationId) === btn.dataset.obsId) {
+            resetObservationForm();
+          }
+          showAlert("Observation entry deleted.", "success");
           await loadObservations();
         } catch (err) {
           showAlert(err?.detail || "Could not delete entry.");
         }
       });
     });
-  } catch {
-    listEl.innerHTML = `<p style="color:var(--muted);">Could not load observations.</p>`;
+  } catch (err) {
+    listEl.innerHTML = errorStateHtml(
+      err?.detail || "Failed to load health observations from server."
+    );
   }
 }
 
@@ -585,9 +735,4 @@ for (const formId of ["personal-details-form", "photo-upload-form"]) {
   form.appendChild(message);
 }
 setDefaultObservedAt();
-await Promise.all([
-  loadSymptoms(),
-  loadPets(),
-  loadVaccinationReminders(),
-  loadAppointments(),
-]);
+await Promise.all([loadSymptoms(), loadPets()]);
