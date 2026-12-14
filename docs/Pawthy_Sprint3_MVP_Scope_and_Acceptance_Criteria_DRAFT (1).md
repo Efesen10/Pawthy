@@ -1,16 +1,21 @@
-# Pawthy — Sprint 3 MVP Scope \& Acceptance Criteria
+# Pawthy — Sprint 3 MVP Scope & Acceptance Criteria
 
 **Project:** Pawthy — Pet Health Portal  
 **Course:** BM321 Software Engineering · Team 10  
 **Document owner:** Product Owner / Requirements Engineer  
-**Version:** 0.1 (initial product proposal)  
-**Status:** **PROPOSED — PENDING ARCHITECT, DEVELOPMENT AND QA REVIEW**  
+**Version:** 0.2 (Sprint 3 planning baseline update)  
+**Status:** **SPRINT 3 PLANNING BASELINE — IMPLEMENTATION REVIEWED; FINAL QA AND RELEASE ACCEPTANCE PENDING**  
 **Sprint 3 submission deadline:** 14 December 2026  
+**Review update:** 13 December 2026  
 **Requirements baseline:** Final Sprint 2 SRS, Sections 3.1–3.14 and 7.3–7.8 (US-01–US-14). No changes to the approved product requirements are proposed by this document.
 
-> \*\*Important distinction:\*\* The scope below defines \*\*Sprint 3 MVP implementation slices\*\*, not a replacement for the full Sprint 2 SRS. A partially implemented User Story must \*\*not\*\* be marked fully Done unless \*\*all\*\* of its original SRS acceptance criteria are met. Any deferred criteria remain in the Product Backlog. Estimates, technical feasibility, owners, and the final sprint commitment require team review.
+**Sprint 3 outcome reference:** [Product Owner Acceptance Review v0.4](sprint-reports/Pawthy_Sprint3_Product_Owner_Acceptance_Review_v0.4.md)
 
-## 1\. Purpose and MVP success condition
+**Document note:** This document preserves the original Sprint 3 MVP scope, priorities, and acceptance criteria. Planning-time questions and checklists below remain historical planning records, not current open-task statuses. Actual implementation evidence, manual verification results, and remaining acceptance items are recorded in the separate Product Owner Acceptance Review.
+
+> **Important distinction:** The scope below defines **Sprint 3 MVP implementation slices**, not a replacement for the full Sprint 2 SRS. A partially implemented User Story must **not** be marked fully Done unless **all** of its original SRS acceptance criteria are met. Any deferred criteria remain in the Product Backlog. Estimates, technical feasibility, owners, and the final sprint commitment require team review.
+
+## 1. Purpose and MVP success condition
 
 Sprint 3 must deliver a **working, integrated first MVP** with functioning frontend, backend, persistent data, authentication and authorization. It must also include (1) an automated GitHub Actions continuous-integration pipeline and (2) automated unit tests demonstrating **at least 50% code coverage**. A UI-only mock-up or successful screenshots are not sufficient.
 
@@ -28,14 +33,14 @@ Sprint 3 must deliver a **working, integrated first MVP** with functioning front
 
 Use synthetic demonstration data, not real pet-owner medical or contact information.
 
-## 2\. Proposed Sprint 3 priorities
+## 2. Proposed Sprint 3 priorities
 
 These are **implementation sequence priorities for Sprint 3**, not revisions to the SRS Must/Should/Could ranking.
 
 |Sprint priority|User Story|MVP treatment|Dependency|
 |-|-|-|-|
 |**P0 — first working MVP**|US-01 — Create Pet Owner Accounts|Core account creation and validation|Authentication and database baseline|
-|**P0**|US-02 — First Login \& Password Management|Temporary-password activation and mandatory change|US-01|
+|**P0**|US-02 — First Login & Password Management|Temporary-password activation and mandatory change|US-01|
 |**P0**|US-03 — Role-Based Access Control|Server-side permissions for all implemented MVP endpoints|US-01, US-02|
 |**P0**|US-04 — Manage Pet Profiles|Vet registration; owner-specific read-only access|US-01, US-03|
 |**P0**|US-05 — Record Health Observations|Owner creates/views observations; vet read-only|US-03, US-04|
@@ -51,7 +56,7 @@ These are **implementation sequence priorities for Sprint 3**, not revisions to 
 
 **Scope guardrails from the SRS:** One clinic with one veterinarian/administrator; separate Pet Owner role; no public owner registration; no owner-side online appointment booking; no automated diagnosis; no email/SMS reminders; pet owners cannot change veterinarian-controlled clinical data.
 
-## 3\. Proposed MVP acceptance criteria (P0 slices)
+## 3. Proposed MVP acceptance criteria (P0 slices)
 
 Acceptance criteria below are derived from the final Sprint 2 SRS. The **MVP IDs** below are sprint-specific checks; they do not replace the SRS's existing FR/AC identifiers.
 
@@ -66,7 +71,7 @@ Acceptance criteria below are derived from the final Sprint 2 SRS. The **MVP IDs
 * **MVP-01.4:** Creating multiple pet profiles under the same owner does not create additional owner accounts or change their Owner ID.
 * **MVP-01.5:** Another Pet Owner cannot access the new owner's contact information.
 
-### US-02 — First Login \& Password Management
+### US-02 — First Login & Password Management
 
 **In scope:** Secure temporary-password issuance, Owner ID login, forced first-change flow, credential invalidation.  
 **SRS basis:** FR-02.1–FR-02.9; Section 3.2 acceptance criteria.
@@ -148,7 +153,7 @@ Acceptance criteria below are derived from the final Sprint 2 SRS. The **MVP IDs
 * **MVP-08.5:** The owner cannot access medical records belonging to another owner's pet.
 * **MVP-08.6:** If there are no records, the page displays an informative empty state.
 
-## 4\. Definition of MVP readiness and completion
+## 4. Definition of MVP readiness and completion
 
 The **Sprint 3 MVP demonstration** is ready when all of the following have evidence:
 
@@ -161,7 +166,7 @@ The **Sprint 3 MVP demonstration** is ready when all of the following have evide
 
 A unit-test coverage percentage is **not** the percentage of User Stories that have tests. QA and development must agree on an appropriate, transparent measurement scope and report it accurately.
 
-## 5\. Technical hand-off questions (for lead arch, developers, QA, DevOps)
+## 5. Technical hand-off questions (for lead arch, developers, QA, DevOps)
 
 |Decision / question|Requested from|Status|
 |-|-|-|
@@ -174,21 +179,11 @@ A unit-test coverage percentage is **not** the percentage of User Stories that h
 |Which GitHub Actions events/jobs run tests and coverage checks, and where will the run evidence appear?|DevOps + developers|Pending|
 |What MVP demo environment, sample data, and release/tag workflow will be used?|DevOps + Scrum Master|Pending|
 
-## 6\. Product Owner review checklist
-
-* \[ ] Confirm that P0/P1/P2 priorities reflect the Sprint 2 SRS and team capacity.
-* \[ ] Approve the specific P0 implementation slices and record any agreed changes.
-* \[ ] Verify each P0 acceptance check is testable with QA.
-* \[ ] Agree with the architect on dependencies and identify any blockers.
-* \[ ] Review the complete owner/veterinarian demo flow and privacy restrictions.
-* \[ ] Keep deferred full-story requirements visible in the Product Backlog.
-* \[ ] Verify the submitted MVP, successful CI evidence, and genuine >=50% unit-test coverage before final sign-off.
-
-## 7\. Review and change log
+## 6. Review and change log
 
 |Version|Status|Change|Sign-off|
 |-|-|-|-|
 |0.1|Proposed|Initial Sprint 3 P0/P1/P2 scope, MVP-specific acceptance checks, demo path and technical-review questions. Based on final Sprint 2 SRS.|Pending team review|
+|0.2|Planning baseline updated|Preserved the original scope and acceptance criteria; linked the subsequent PO acceptance review; clarified remaining QA and release-verification status.|Final QA/release sign-off pending|
 
-**Approval remains pending.** No implementation or test result is represented as completed by this document.
-
+**Review update (13 December 2026):** The core MVP user flow was manually reviewed by the Product Owner on 13 December, and positive team feedback on the separate Acceptance Review has been reported. Further QA checks, unit-only coverage evidence, and final release acceptance remain pending. The original Sprint 2 SRS requirements have not been changed by this update. Refer to the linked Acceptance Review for results; do not interpret the historical proposed criteria below as a claim that every requirement passed.
