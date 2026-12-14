@@ -63,7 +63,7 @@ Adjust priority/severity with the team. A test not yet runnable is a blocker, no
 ## Sprint 3 QA Defect and Verification Report
 
 **Owner:** Sıla Gevrek  
-**Version:** 0.2  
+**Version:** 0.3  
 **Execution Date:** 14 December 2026  
 **Related Issue:** #33  
 **Related Pull Request:** #59  
@@ -118,7 +118,7 @@ not confirmed software defects.
 | QA-GAP-07 | Observation timestamps and daily-entry behavior | TC-26, TC-27 | Pending |
 | QA-GAP-08 | Empty-day display and absence of automated diagnosis | TC-29 | Not Run |
 | QA-GAP-09 | Clinical history display and read-only UI | TC-36, TC-38, TC-39, TC-41 | Pending |
-| QA-GAP-10 | Separate unit-only coverage measurement | Issue #33 | Pending |
+| QA-GAP-10 | Separate unit-only coverage measurement | Issue #33 | Resolved - 51.45% |
 | QA-GAP-11 | Independent pull request review | PR #59 | Pending |
 
 ### 5. Defect Reporting Procedure
@@ -160,3 +160,111 @@ The automated test suite exceeds the required
 coverage threshold. Final QA approval remains
 pending until outstanding verification items
 are resolved.
+
+
+## 8. Final Automated Defect Review - Version 0.3
+
+**Execution Date:** 14 December 2026  
+**Branch:** feature/33-qa-execution-evidence  
+**Tested Branch Commit:** 8706509  
+**CI Run:** 51  
+**Related Issue:** #33  
+**Related Pull Request:** #59
+
+### 8.1 Final Execution Results
+
+| Metric | Result |
+|---|---:|
+| Total Automated Tests | 203 |
+| Passed Tests | 203 |
+| Failed Tests | 0 |
+| Test Errors | 0 |
+| Skipped Tests | 0 |
+| Additional QA Tests | 98 |
+| Additional QA Unit Tests | 82 |
+| Local Unit-Only Line Coverage | 51.45% |
+| Full-Suite Line Coverage | 95.14% |
+| Minimum Coverage Requirement | 50% |
+| CI Status | Success |
+
+### 8.2 Confirmed Defect Register
+
+| Severity | Defects Reproduced in Automated Execution |
+|---|---:|
+| Critical | 0 |
+| High | 0 |
+| Medium | 0 |
+| Low | 0 |
+| Total | 0 |
+
+No software defects were reproduced through failing
+tests during the recorded automated execution.
+
+No new software defect issue is justified solely
+by these successful test results.
+
+This finding is limited to the executed automated
+tests and does not establish that the application
+is defect-free.
+
+### 8.3 Technical Warning Register
+
+| ID | Observation | Impact | Status |
+|---|---|---|---|
+| QA-WARN-01 | GitHub Actions Node.js 20 deprecation warning | Non-blocking CI maintenance warning | Open - Team follow-up recommended |
+
+The warning did not prevent successful test execution
+or coverage measurement.
+
+It is classified as a CI maintenance concern rather
+than a confirmed application defect.
+
+### 8.4 Resolved Verification Gap
+
+| ID | Verification Gap | Evidence | Status |
+|---|---|---|---|
+| QA-GAP-10 | Separate unit-only coverage measurement | 710 of 1380 statements covered; 51.45% line coverage | Resolved |
+
+The minimum unit-only coverage requirement has been
+exceeded by 1.45 percentage points.
+
+### 8.5 Remaining Verification Register
+
+| ID | Verification Gap | Status |
+|---|---|---|
+| QA-GAP-01 | Temporary password disclosure and delivery behavior | Pending |
+| QA-GAP-02 | Complete authentication and role permission matrix | Pending |
+| QA-GAP-03 | Remaining authorization and denied-write assertions | Pending |
+| QA-GAP-04 | Remaining pet identity and species acceptance assertions | Pending |
+| QA-GAP-05 | Microchip and estimated age UI display | Pending |
+| QA-GAP-06 | Persistence across fresh login sessions | Pending |
+| QA-GAP-07 | Observation timestamps and daily-entry behavior | Pending |
+| QA-GAP-08 | Empty-day display and absence of automated diagnosis | Not Run |
+| QA-GAP-09 | Clinical history display and read-only UI | Pending |
+| QA-GAP-11 | Independent pull request review | Pending |
+
+Remaining verification gaps must not be classified
+as confirmed defects without reproduction evidence.
+
+### 8.6 Final Automated QA Assessment
+
+- Automated test execution: PASS
+- Additional QA tests: PASS
+- Unit-only coverage threshold: PASS
+- Full-suite coverage threshold: PASS
+- Confirmed defects reproduced in automated execution: 0
+- Automated defect review: COMPLETED
+- CI maintenance warning: NON-BLOCKING
+- Remaining acceptance verification: PENDING
+- Independent pull request review: PENDING
+- Final QA approval: PENDING
+
+All 203 automated tests passed, including the 98
+additional QA tests.
+
+The automated testing and minimum coverage objectives
+of Issue #33 have been achieved.
+
+Final QA approval remains pending until outstanding
+acceptance verification and independent review
+are completed.
