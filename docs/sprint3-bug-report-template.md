@@ -56,3 +56,107 @@ Use one GitHub issue per reproduced defect; do not report an agreed deferred fea
 - Low: minor presentation or usability issue without significant functional impact.
 
 Adjust priority/severity with the team. A test not yet runnable is a blocker, not evidence of a defect.
+
+
+---
+
+## Sprint 3 QA Defect and Verification Report
+
+**Owner:** Sıla Gevrek  
+**Version:** 0.2  
+**Execution Date:** 14 December 2026  
+**Related Issue:** #33  
+**Related Pull Request:** #59  
+**Status:** Automated Testing Completed / Final QA Pending
+
+### 1. Execution Evidence
+
+- Branch: feature/33-qa-execution-evidence
+- Tested branch commit: f95a86efb8586998850096cca85b3f9cd0f048d0
+- CI run: 43
+- CI status: Success
+
+[GitHub Actions Execution Evidence](https://github.com/HUARGE/Pawthy/actions/runs/49292984348)
+
+### 2. Automated Test Results
+
+| Metric | Result |
+|---|---:|
+| Total Automated Tests | 135 |
+| Passed Tests | 135 |
+| Failed Tests | 0 |
+| Test Errors | 0 |
+| Skipped Tests | 0 |
+| Additional QA Regression Tests | 30 |
+| Full-Suite Line Coverage | 94.86% |
+| Minimum Coverage Requirement | 50% |
+
+### 3. Confirmed Defects
+
+No defects were reproduced through failing tests
+during the recorded automated CI execution.
+
+No new defect issue is raised based solely on
+this successful automated execution.
+
+This does not establish that the application
+is defect-free.
+
+### 4. Pending Verification Register
+
+The following items represent verification gaps,
+not confirmed software defects.
+
+| ID | Verification Gap | Related Cases | Status |
+|---|---|---|---|
+| QA-GAP-01 | Temporary password disclosure and delivery behavior | TC-06 | Pending |
+| QA-GAP-02 | Complete authentication and role permission matrix | TC-08, TC-11, TC-16 | Pending |
+| QA-GAP-03 | Remaining authorization and denied-write assertions | TC-12, TC-13, TC-14, TC-30, TC-40 | Pending |
+| QA-GAP-04 | Remaining pet identity and species validation | TC-18 | Pending |
+| QA-GAP-05 | Microchip and estimated age UI display | TC-19, TC-21 | Pending |
+| QA-GAP-06 | Persistence across fresh login sessions | TC-22, TC-34 | Pending |
+| QA-GAP-07 | Observation timestamps and daily-entry behavior | TC-26, TC-27 | Pending |
+| QA-GAP-08 | Empty-day display and absence of automated diagnosis | TC-29 | Not Run |
+| QA-GAP-09 | Clinical history display and read-only UI | TC-36, TC-38, TC-39, TC-41 | Pending |
+| QA-GAP-10 | Separate unit-only coverage measurement | Issue #33 | Pending |
+| QA-GAP-11 | Independent pull request review | PR #59 | Pending |
+
+### 5. Defect Reporting Procedure
+
+If a defect is reproduced during remaining
+verification:
+
+1. Record the affected acceptance criterion.
+2. Document reproducible steps and actual behavior.
+3. Capture sanitized execution evidence.
+4. Assign proposed severity.
+5. Create a separate GitHub defect issue.
+6. Link the defect to Issue #33.
+7. Retest after the fix is implemented.
+
+Pending verification and agreed deferred features
+must not be reported as confirmed defects without
+reproduction evidence.
+
+### 6. Related QA Documentation
+
+- `sprint3-test-plan.md`
+- `sprint3-verification-checklist.md`
+- `sprint3-synthetic-test-data.md`
+- `sprint3-detailed-test-cases.md`
+- `sprint3-coverage-report-template.md`
+
+### 7. Final QA Assessment
+
+- Automated test execution: PASS
+- Additional QA regression tests: PASS
+- Full-suite coverage threshold: PASS
+- Defects reproduced in recorded CI execution: None
+- Remaining acceptance verification: PENDING
+- Independent review: PENDING
+- Final QA approval: PENDING
+
+The automated test suite exceeds the required
+coverage threshold. Final QA approval remains
+pending until outstanding verification items
+are resolved.
