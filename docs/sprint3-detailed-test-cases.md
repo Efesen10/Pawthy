@@ -74,3 +74,115 @@ Repeat applicable owner operations with B1 as B's own resource and A as foreign 
 ## 4. Implementation and evidence mapping
 
 For each automated case, record the actual module/class/test method, MVP ID, status, execution date, tested commit SHA and evidence link. A single scenario may map to several test methods or levels; avoid duplicating execution merely to inflate coverage. Manual cases are separate from unit coverage. Test actual application logic, never a replacement implementation written only for coverage. Keep all results Not Run until executed. Report unresolved criteria and deferred full-SRS requirements separately.
+
+
+## 5. Automated Test Traceability
+
+**Baseline:** 13 December 2026
+**Commit:** b39863ec72bd1cd246b0fa4532fccbfe2b79dfac
+
+**CI Evidence:** [Successful CI Run](https://github.com/HUARGE/Pawthy/actions/runs/49120912289)
+
+### 5.1 Owner Account and Authentication
+
+Source: `accounts/tests.py` and `pets/tests.py`.
+
+| Case | Existing Test Method | Status | Remaining Verification |
+|---|---|---|---|
+| TC-01 | test_vet_creates_owner, test_owner_ids_unique_and_not_derived_from_phone | Partial | Verify persistence and stable IDs for both accounts |
+| TC-02 | test_phone_number_required, test_invalid_phone_rejected | Partial | Check all required fields and database side effects |
+| TC-03 | test_anonymous_cannot_create_owner, test_owner_cannot_create_owner | Partial | Verify no unauthorized account is created |
+| TC-04 | test_pet_creation_and_validation | Partial | Verify multiple pets and unchanged owner ID |
+| TC-05 | test_list_forbidden_for_owner | Partial | Verify direct access to another owner's contact information |
+| TC-06 | test_vet_creates_owner | Partial | Verify secure generation and one-time password disclosure |
+| TC-07 | test_owner_first_login | Pass | None |
+| TC-08 | test_anonymous_and_temporary_password_gate, test_real_bearer_login_and_password_change_flow | Partial | Verify clinical and diary access before and after password change |
+| TC-09 | test_invalid_credentials_return_same_failure, test_confirmation_mismatch, test_weak_password_rejected | Partial | Verify pending state remains unchanged |
+| TC-10 | test_change_password_flow | Partial | Verify stored password hashing after password change |
+
+Partial indicates that existing automated tests cover
+some, but not all, acceptance assertions.
+
+Additional regression tests will be implemented for
+the remaining verification gaps.
+
+### 5.2 RBAC and Authorization
+
+Sources: `accounts/tests.py`, `pets/tests.py`,
+`pets/test_medical_records.py` and
+`pets/test_medical_record_edit.py`.
+
+| Case | Existing Test Method | Status | Remaining Verification |
+|---|---|---|---|
+| TC-11 | test_create_owner, test_vet_login_with_email, test_owner_first_login | Partial | Verify complete role-permission matrix |
+| TC-12 | test_owner_isolation_and_lists | Partial | Verify bidirectional isolation across all resources |
+| TC-13 | test_pet_creation_and_validation, test_vet_creates_minimal_record, test_owner_cannot_create_record | Partial | Verify both owners are denied and no database mutation occurs |
+| TC-14 | test_owner_cannot_create_record, test_owner_cannot_edit | Partial | Verify delete behavior and unchanged clinical data |
+| TC-15 | test_observations, test_observation_edit_delete_creator_pet_scope | Partial | Verify observation remains unchanged after denied writes |
+| TC-16 | test_anonymous_and_temporary_password_gate, test_anonymous_cannot_create_owner, test_anonymous_cannot_edit | Partial | Verify all protected P0 endpoints |
+
+### 5.3 Pet Registration
+
+Source: `pets/tests.py`.
+
+| Case | Existing Test Method | Status | Remaining Verification |
+|---|---|---|---|
+| TC-17 | test_pet_creation_and_validation | Partial | Verify permanent Pet IDs and database persistence |
+| TC-18 | test_pet_creation_and_validation | Partial | Verify all required fields, valid Dog and Other species, and optional breed |
+| TC-19 | test_pet_creation_and_validation, test_veterinarian_pet_patch_validates_merged_state | Partial | Verify valid microchip number during creation and UI display |
+| TC-20 | test_owner_isolation_and_lists | Partial | Verify multiple pets per owner and bidirectional isolation |
+| TC-21 | test_pet_creation_and_validation, test_veterinarian_pet_patch_validates_merged_state | Partial | Verify estimated age display and unchanged identity after denied edits |
+| TC-22 | test_real_bearer_login_and_password_change_flow | Partial | Verify the same persisted pet ID and profile after logout and fresh login |
+
+### 5.4 Health Observations
+
+Source: `pets/tests.py`.
+
+| Case | Existing Test Method | Status | Remaining Verification |
+|---|---|---|---|
+| TC-23 | test_observations, test_owner_isolation_and_lists | Partial | Verify persisted pet and creator association and no unauthorized database changes |
+| TC-24 | test_observations | Partial | Verify combined symptom and note submission |
+| TC-25 | test_catalogue_and_date_filter_pagination | Partial | Verify two distinct observations persisted on the same day |
+| TC-26 | test_observations, test_catalogue_and_date_filter_pagination | Partial | Verify default observation time and separate creation timestamp |
+| TC-27 | test_observations | Partial | Verify that daily observation entry is not compulsory |
+| TC-28 | test_observations, test_observation_edit_delete_creator_pet_scope | Partial | Verify successful owner read and unchanged data after denied veterinarian writes |
+| TC-29 | No matching automated UI test identified | Not Run | Verify empty-day display and absence of automated diagnosis in the integrated diary |
+
+### 5.5 Clinical Records
+
+Sources: `pets/test_medical_records.py` and
+`pets/test_medical_record_edit.py`.
+
+| Case | Existing Test Method | Status | Remaining Verification |
+|---|---|---|---|
+| TC-30 | test_vet_creates_minimal_record, test_owner_cannot_create_record, test_anonymous_cannot_create_record, test_unknown_pet_returns_404 | Partial | Verify unique record ID and database state after all denied requests |
+| TC-31 | test_visit_date_and_type_required, test_vet_creates_minimal_record, test_vet_creates_full_record | Partial | Verify each mandatory field independently |
+| TC-32 | test_vet_creates_minimal_record | Partial | Explicitly verify empty treatment and medication fields |
+| TC-33 | test_multiple_records_same_pet_same_date_allowed | Pass | None |
+| TC-34 | test_owner_sees_own_pet_records | Partial | Verify the same persisted record after fresh veterinarian and owner sessions |
+| TC-35 | test_owner_cannot_create_record, test_owner_cannot_edit | Partial | Verify clinical and diary records remain separate |
+
+### 5.6 Clinical History
+
+Sources: `pets/tests.py`, `pets/test_medical_records.py`
+and `pets/test_medical_record_edit.py`.
+
+| Case | Existing Test Method | Status | Remaining Verification |
+|---|---|---|---|
+| TC-36 | test_owner_sees_own_pet_records, test_deleted_records_are_not_listed | Partial | Verify clinical history display in the owner UI |
+| TC-37 | test_clinical_read_only_newest_first_and_soft_delete | Pass | None |
+| TC-38 | test_vet_creates_full_record, test_owner_sees_own_pet_records | Partial | Verify populated and empty optional fields in clinical history |
+| TC-39 | test_owner_cannot_create_record, test_owner_cannot_edit | Partial | Verify delete restrictions and absence of owner write controls |
+| TC-40 | test_other_owner_cannot_see_records, test_clinical_read_only_newest_first_and_soft_delete | Partial | Verify foreign record detail access and own history positive control |
+| TC-41 | test_clinical_read_only_newest_first_and_soft_delete | Partial | Verify empty clinical history UI state |
+
+### 5.7 Traceability Summary
+
+All 41 planned P0 test cases have been reviewed against
+the existing automated test suite.
+
+Partial cases require additional regression tests or
+manual verification. Not Run cases require execution.
+
+Final QA approval remains pending until the identified
+verification gaps are resolved and CI is rerun.
