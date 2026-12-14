@@ -428,3 +428,132 @@ class PetQARegressionTests(APITestCase):
             response.data,
             {"items": [], "next_cursor": None},
         )
+
+
+    def test_cross_owner_observation_mutations(self):
+        for owner, own, foreign, creator in (
+            (self.owner_a, self.pet_a, self.pet_b, self.owner_b),
+            (self.owner_b, self.pet_b, self.pet_a, self.owner_a),
+        ):
+            with self.subTest(owner=owner.owner_id):
+                entry = Observation.objects.create(
+                    pet=foreign,
+                    creator=creator,
+                    notes="Protected observation",
+                    observed_at=timezone.now(),
+                )
+
+                self.client.force_authenticate(user=owner)
+
+                for pet in (own, foreign):
+                    path = (
+                        f"/api/v1/pets/{pet.pk}"
+                        f"/observations/{entry.pk}"
+                    )
+
+                    response = self.client.patch(
+                        path,
+                        {"notes": "Unauthorized update"},
+                        format="json",
+                    )
+                    self.assertEqual(response.status_code, 404)
+
+                    response = self.client.delete(path)
+                    self.assertEqual(response.status_code, 404)
+
+                entry.refresh_from_db()
+                self.assertEqual(entry.notes, "Protected observation")
+                self.assertEqual(entry.pet_id, foreign.pk)
+                self.assertEqual(entry.creator_id, creator.pk)
+
+    def test_cross_owner_clinical_mutations(self):
+        for owner, own, foreign in (
+            (self.owner_a, self.pet_a, self.pet_b),
+            (self.owner_b, self.pet_b, self.pet_a),
+        ):
+            with self.subTest(owner=owner.owner_id):
+                self.client.force_authenticate(user=self.vet)
+
+                response = self.client.post(
+                    f"/api/v1/pets/{foreign.pk}/medical-records",
+                    {
+                        "visit_date": "2025-01-01",
+                        "visit_type": "ROUTINE_CHECKUP",
+                    },
+                    format="json",
+                )
+                self.assertEqual(response.status_code, 201)
+
+                record = MedicalRecord.objects.get(
+                    pk=response.data["id"]
+                )
+                before = MedicalRecord.objects.count()
+
+                self.client.force_authenticate(user=owner)
+
+                for pet in (own, foreign):
+                    path = (
+                        f"/api/v1/pets/{pet.pk}"
+                        f"/medical-records/{record.pk}"
+                    )
+
+                    response = self.client.patch(
+                        path,
+                        {"diagnosis": "Unauthorized diagnosis"},
+                        format="json",
+                    )
+                    self.assertEqual(response.status_code, 403)
+
+                record.refresh_from_db()
+                self.assertEqual(record.diagnosis, "")
+                self.assertEqual(record.pet_id, foreign.pk)
+                self.assertEqual(MedicalRecord.objects.count(), before)
+
+    def test_populated_histories_are_owner_isolated(self):
+        self.client.force_authenticate(user=self.vet)
+
+        for pet in (self.pet_a, self.pet_b):
+            response = self.client.post(
+                f"/api/v1/pets/{pet.pk}/medical-records",
+                {
+                    "visit_date": "2025-01-01",
+                    "visit_type": "ROUTINE_CHECKUP",
+                },
+                format="json",
+            )
+            self.assertEqual(response.status_code, 201)
+
+            Observation.objects.create(
+                pet=pet,
+                creator=pet.owner,
+                notes="Private owner observation",
+                observed_at=timezone.now(),
+            )
+
+        for owner, own, foreign in (
+            (self.owner_a, self.pet_a, self.pet_b),
+            (self.owner_b, self.pet_b, self.pet_a),
+        ):
+            with self.subTest(owner=owner.owner_id):
+                self.client.force_authenticate(user=owner)
+
+                for suffix, model in (
+                    ("observations", Observation),
+                    ("medical-records", MedicalRecord),
+                ):
+                    response = self.client.get(
+                        f"/api/v1/pets/{own.pk}/{suffix}"
+                    )
+                    self.assertEqual(response.status_code, 200)
+
+                    expected = model.objects.get(pet=own)
+
+                    self.assertEqual(
+                        [item["id"] for item in response.data["items"]],
+                        [str(expected.pk)],
+                    )
+
+                    response = self.client.get(
+                        f"/api/v1/pets/{foreign.pk}/{suffix}"
+                    )
+                    self.assertEqual(response.status_code, 404)
