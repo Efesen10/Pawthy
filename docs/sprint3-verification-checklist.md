@@ -1,7 +1,7 @@
 # Pawthy - Sprint 3 QA Verification Checklist
 
 **Owner:** Sıla Gevrek  
-**Version:** 0.2  
+**Version:** 0.3  
 **Status:** Automated Verification Completed / Final QA Pending  
 **Related Issue:** #33  
 **Related Pull Request:** #59
@@ -88,7 +88,7 @@ Sprint 3 Task Allocation and Implementation Plan.
 - [x] Coverage report updated.
 - [ ] Remaining acceptance assertions verified.
 - [ ] Manual UI and fresh-session checks completed.
-- [ ] Unit-only coverage measured separately, if required.
+- [x] Unit-only coverage measured separately and exceeds 50% (51.45%).
 - [ ] Final defect and blocker review completed.
 - [ ] Independent PR review and final submission recorded.
 
@@ -110,9 +110,76 @@ Sprint 3 Task Allocation and Implementation Plan.
 Successful automated execution does not establish that
 all MVP acceptance criteria have passed.
 
-The measured coverage includes unit, database and API
-tests. Unit-only and branch coverage have not been
-measured separately.
+Full-suite coverage includes unit, database and API tests.
+Unit-only line coverage was measured separately in the
+local environment and reached 51.45%.
+
+Branch coverage has not been measured separately.
 
 Deferred full-SRS requirements must be tracked
 separately from Sprint 3 MVP verification.
+
+
+## 7. Final Automated Verification Update - Version 0.3
+
+**Execution Date:** 14 December 2026  
+**Related Issue:** #33  
+**Related Pull Request:** #59  
+**Tested Branch Commit:** 8706509  
+**CI Run:** 51
+
+### Final Automated Test Results
+
+| Verification Item | Result | Status |
+|---|---:|---|
+| Total automated tests | 203/203 | PASS |
+| Additional QA tests | 98/98 | PASS |
+| Additional unit tests | 82 | PASS |
+| Database and model tests added | 2 | PASS |
+| API and authorization tests added | 14 | PASS |
+| Failed tests | 0 | PASS |
+| Test errors | 0 | PASS |
+| Skipped tests | 0 | PASS |
+| Local unit-only line coverage | 51.45% | PASS |
+| Full-suite line coverage | 95.14% | PASS |
+| Minimum coverage requirement | 50% | ACHIEVED |
+| GitHub Actions CI #51 | Success | PASS |
+
+### Extended Unit Test Verification
+
+- [x] Accounts extended unit tests: 22 passed.
+- [x] Pets extended unit tests: 32 passed.
+- [x] Vaccinations extended unit tests: 14 passed.
+- [x] All 68 extended unit tests passed.
+- [x] Full automated regression suite passed.
+- [x] Unit-only coverage exceeds the minimum threshold.
+- [x] Full-suite coverage confirmed by GitHub Actions.
+- [x] Coverage report updated to version 0.4.
+- [x] Non-blocking CI warning documented.
+
+### Remaining Verification Activities
+
+- [ ] Complete remaining P0 acceptance assertions.
+- [ ] Complete manual UI verification.
+- [ ] Complete fresh-session verification.
+- [ ] Update detailed test case traceability.
+- [ ] Complete final defect and blocker review.
+- [ ] Obtain independent pull request review.
+
+### Final Assessment
+
+The automated testing and minimum code coverage
+objectives have been achieved.
+
+No automated test failures were observed.
+GitHub Actions reported a non-blocking Node.js 20
+deprecation warning.
+
+Successful automated execution does not imply that
+all manual MVP acceptance criteria have passed.
+
+**Automated Verification: PASS**
+
+**Coverage Acceptance Criterion: ACHIEVED**
+
+**Final QA Approval: PENDING**
