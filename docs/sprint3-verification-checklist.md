@@ -183,3 +183,59 @@ all manual MVP acceptance criteria have passed.
 **Coverage Acceptance Criterion: ACHIEVED**
 
 **Final QA Approval: PENDING**
+
+## Final Cross-Owner Regression Verification - 14 December 2026
+
+This update supersedes the previous automated execution totals.
+
+| Metric | Final Result |
+|---|---:|
+| Total automated tests | 206 |
+| Passed tests | 206 |
+| Additional QA tests | 101 |
+| Additional unit tests | 82 |
+| Additional database/model tests | 2 |
+| Additional API/authorization tests | 17 |
+| Previous unit-only line coverage | 51.45% |
+| Final full-suite line coverage | 95.14% |
+| Covered statements | 1313/1380 |
+| Missed statements | 67 |
+| CI run | 56 - Success |
+
+### Additional Cross-Owner Tests
+
+File: `pets/test_qa_regression.py`
+
+| Test | Result |
+|---|---|
+| test_cross_owner_observation_mutations | PASS |
+| test_cross_owner_clinical_mutations | PASS |
+| test_populated_histories_are_owner_isolated | PASS |
+
+Verified bidirectional owner isolation, unauthorized
+record mutation rejection, populated history isolation,
+and preservation of protected database records.
+
+Relevant P0 cases: TC12, TC14, TC23, TC39 and TC40.
+
+The automated cross-owner regression checks passed.
+Unsupported detail GET operations were not tested.
+
+### Execution Evidence
+
+- Tested code commit: `b6cb17c`
+- Local execution: 206 tests, OK, 213.347 seconds.
+- CI execution: 206 tests, 94.984 seconds, Success.
+- CI: https://github.com/HUARGE/Pawthy/actions/runs/49315400266
+- Coverage artifact: `coverage.xml`
+
+### Final Assessment
+
+- Automated regression testing: PASS.
+- Minimum coverage requirement: ACHIEVED.
+- Automated cross-owner isolation checks: PASS.
+- No software defects reproduced in this execution.
+- Outstanding manual and P0 verification: PENDING.
+- Independent PR review: PENDING.
+- Final QA approval: PENDING.
+
