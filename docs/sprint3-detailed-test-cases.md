@@ -186,3 +186,154 @@ manual verification. Not Run cases require execution.
 
 Final QA approval remains pending until the identified
 verification gaps are resolved and CI is rerun.
+
+
+## 6. Updated QA Regression Execution Results
+
+**Execution Date:** 14 December 2026  
+**Branch Commit:** f95a86efb8586998850096cca85b3f9cd0f048d0  
+**Tested Merge Commit:** db0fbf5ad37b6dba7502ec5c1a4785de8f790833  
+**CI Run:** 43
+
+[CI Execution Evidence](https://github.com/HUARGE/Pawthy/actions/runs/49292984348)
+
+This section supersedes the preliminary results in
+Sections 2 and 5. Earlier results are retained for
+historical traceability.
+
+### 6.1 Additional Account Regression Tests
+
+Source: `accounts/test_qa_regression.py`
+
+| Test Method | Related Case | Execution Result |
+|---|---|---|
+| test_default_password_length | TC-06 | Pass |
+| test_custom_password_length | TC-06 | Pass |
+| test_password_uses_secure_generator | TC-06 | Pass |
+| test_distinct_and_stable_owner_ids | TC-01 | Pass |
+| test_temporary_password_is_not_stored_as_plaintext | TC-06 | Pass |
+| test_required_fields_and_no_database_mutation | TC-02 | Pass |
+| test_unauthorized_creation_has_no_side_effects | TC-03 | Pass |
+| test_owner_cannot_access_foreign_contact_details | TC-05 | Pass |
+| test_invalid_password_change_preserves_pending_state | TC-09 | Pass |
+| test_changed_password_is_securely_stored | TC-10 | Pass |
+
+### 6.2 Additional Pet and Clinical Regression Tests
+
+Source: `pets/test_qa_regression.py`
+
+| Test Method | Related Case | Execution Result |
+|---|---|---|
+| test_required_identity_fields | TC-18 | Pass |
+| test_breed_is_optional | TC-18 | Pass |
+| test_microchip_number_required_when_yes | TC-19 | Pass |
+| test_valid_microchip_number_is_accepted | TC-19 | Pass |
+| test_future_birth_date_is_rejected | TC-18 | Pass |
+| test_combined_symptom_and_note_is_valid | TC-24 | Pass |
+| test_empty_observation_is_invalid | TC-24 | Pass |
+| test_normal_cannot_include_symptoms | TC-27 | Pass |
+| test_default_observation_time | TC-26 | Pass |
+| test_required_visit_fields_independently | TC-31 | Pass |
+| test_optional_clinical_fields_can_be_omitted | TC-31 | Pass |
+| test_multiple_pets_keep_same_owner_id | TC-04, TC-17, TC-20 | Pass |
+| test_bidirectional_owner_isolation | TC-12, TC-20, TC-40 | Pass |
+| test_denied_pet_edit_preserves_identity | TC-21 | Pass |
+| test_foreign_observation_has_no_side_effects | TC-23 | Pass |
+| test_same_day_observations_are_persisted | TC-23, TC-25 | Pass |
+| test_vet_cannot_modify_owner_observation | TC-15, TC-28 | Pass |
+| test_clinical_and_diary_records_remain_separate | TC-35 | Pass |
+| test_minimal_clinical_record_persistence | TC-30, TC-32 | Pass |
+| test_empty_clinical_history_response | TC-41 | Pass |
+
+### 6.3 Updated Acceptance Case Status
+
+The following statuses reflect the current QA
+verification checklist and CI evidence.
+
+| Case | Status |
+|---|---|
+| TC-01 | Pass |
+| TC-02 | Pass |
+| TC-03 | Pass |
+| TC-04 | Pass |
+| TC-05 | Pass |
+| TC-06 | Partial |
+| TC-07 | Pass |
+| TC-08 | Partial |
+| TC-09 | Pass |
+| TC-10 | Pass |
+| TC-11 | Partial |
+| TC-12 | Partial |
+| TC-13 | Partial |
+| TC-14 | Partial |
+| TC-15 | Pass |
+| TC-16 | Partial |
+| TC-17 | Pass |
+| TC-18 | Partial |
+| TC-19 | Partial |
+| TC-20 | Pass |
+| TC-21 | Partial |
+| TC-22 | Partial |
+| TC-23 | Pass |
+| TC-24 | Pass |
+| TC-25 | Pass |
+| TC-26 | Partial |
+| TC-27 | Partial |
+| TC-28 | Pass |
+| TC-29 | Not Run |
+| TC-30 | Partial |
+| TC-31 | Pass |
+| TC-32 | Pass |
+| TC-33 | Pass |
+| TC-34 | Partial |
+| TC-35 | Pass |
+| TC-36 | Partial |
+| TC-37 | Pass |
+| TC-38 | Partial |
+| TC-39 | Partial |
+| TC-40 | Partial |
+| TC-41 | Partial |
+
+### 6.4 Automated Execution Summary
+
+| Metric | Result |
+|---|---:|
+| Planned P0 Acceptance Cases | 41 |
+| Additional QA Unit Tests | 14 |
+| Additional Database Tests | 2 |
+| Additional API Tests | 14 |
+| Total Additional QA Tests | 30 |
+| Total Automated Tests Executed | 135 |
+| Passed Automated Tests | 135 |
+| Failed Automated Tests | 0 |
+| Full-Suite Line Coverage | 94.86% |
+| Minimum Coverage Requirement | 50% |
+
+### 6.5 Remaining Verification
+
+- Complete remaining authorization assertions.
+- Verify persistence across fresh login sessions.
+- Complete manual UI acceptance checks.
+- Verify temporary password disclosure behavior.
+- Measure unit-only coverage separately if required.
+- Complete final defect and blocker review.
+- Obtain independent pull request approval.
+
+### 6.6 Conclusion
+
+All 30 additional QA regression tests passed within
+the complete 135-test automated suite.
+
+Individual test results are inferred from successful
+aggregate CI execution and test source mapping.
+
+The full-suite coverage threshold has been exceeded.
+
+Passing automated tests does not imply that every
+planned acceptance criterion has been fully verified.
+
+Automated Test Execution: PASS
+
+Full-Suite Coverage Threshold: PASS
+
+Final QA Approval: PENDING
