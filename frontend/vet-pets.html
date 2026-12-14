@@ -1,0 +1,327 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pawthy | Pet Profiles</title>
+    <link rel="stylesheet" href="css/vet.css">
+    <link rel="icon" type="image/png" href="assets/pawthy-logo.png">
+    <script src="js/vet.js" defer></script>
+</head>
+
+<body class="vet-page">
+
+    <aside class="sidebar">
+        <div class="brand">
+            <img src="assets/pawthy-logo.png" alt="Pawthy" class="pawthy-logo pawthy-logo-lg" style="width:52px;height:52px;object-fit:contain;display:block;margin:0 auto 8px;">
+            <h1>Pawthy</h1>
+            <p>Veterinary Portal</p>
+        </div>
+
+        <nav class="sidebar-nav">
+            <a href="vet-dashboard.html">Dashboard</a>
+            <a href="vet-owners.html">Pet Owners</a>
+            <a href="vet-pets.html" class="active">Pet Profiles</a>
+            <a href="vet-observations.html">Health Observations</a>
+            <a href="vet-clinical.html">Clinical Records</a>
+            <a href="vet-vaccinations.html">Vaccinations</a>
+            <a href="vet-reminders.html">Vaccination Reminders</a>
+            <a href="vet-availability.html">Clinic Availability</a>
+            <a href="vet-appointments.html">Appointments</a>
+        </nav>
+
+        <button id="signOutButton" class="logout-button">
+            Sign Out
+        </button>
+    </aside>
+
+    <main class="main-content">
+
+        <header class="page-header">
+            <div>
+                <h1>Pet Profiles</h1>
+                <p>Register and manage patient profiles.</p>
+            </div>
+        </header>
+
+        <section class="owners-panel">
+
+            <div class="owners-toolbar">
+                <input
+                    type="search"
+                    id="petSearch"
+                    placeholder="Search pets..."
+                    aria-label="Search pets"
+                    disabled
+                >
+
+                <button id="createPetButton" type="button">
+                    + Register Pet
+                </button>
+            </div>
+
+            <p id="petsMessage" role="status">
+                Pet profile service is not connected yet.
+            </p>
+
+            <div class="table-wrapper">
+                <table class="owners-table">
+                    <thead>
+                        <tr>
+                            <th>Pet ID</th>
+                            <th>Pet Name</th>
+                            <th>Species</th>
+                            <th>Breed</th>
+                            <th>Sex</th>
+                            <th>Owner ID</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+
+                    <tbody id="petsTableBody"></tbody>
+                </table>
+            </div>
+
+        </section>
+
+        <!-- REGISTER PET -->
+
+        <dialog id="createPetModal" class="owner-modal pet-modal">
+
+            <h2>Register New Pet</h2>
+            <p>Create a pet profile under an existing owner account.</p>
+
+            <form id="createPetForm">
+
+                <label for="petOwner">Pet Owner *</label>
+                <select id="petOwner" required>
+                    <option value="">Select pet owner</option>
+                </select>
+
+                <label for="petName">Pet Name *</label>
+                <input type="text" id="petName" required>
+
+                <label for="petSpecies">Species *</label>
+                <select id="petSpecies" required>
+                    <option value="">Select species</option>
+                    <option value="cat">Cat</option>
+                    <option value="dog">Dog</option>
+                    <option value="other">Other</option>
+                </select>
+
+                <div id="otherSpeciesGroup" hidden>
+                    <label for="otherSpecies">Specify Species *</label>
+                    <input type="text" id="otherSpecies">
+                </div>
+
+                <label for="petBreed">Breed (Optional)</label>
+                <input type="text" id="petBreed">
+
+                <label for="petSex">Sex *</label>
+                <select id="petSex" required>
+                    <option value="">Select sex</option>
+                    <option value="male">Male</option>
+                    <option value="female">Female</option>
+                </select>
+
+                <label for="petLifeStage">Life Stage *</label>
+                <select id="petLifeStage" required>
+                    <option value="">Select species first</option>
+                </select>
+
+                <label for="petBirthDate">Birth Date *</label>
+                <input type="date" id="petBirthDate" required>
+<div id="petBirthDateSelectors"></div>
+
+                <label for="birthDateType">Birth Date Type *</label>
+                <select id="birthDateType" required>
+                    <option value="">Select date type</option>
+                    <option value="exact">Exact</option>
+                    <option value="estimated">Estimated</option>
+                </select>
+
+                <label for="microchipStatus">Microchipped? *</label>
+                <select id="microchipStatus" required>
+                    <option value="">Select status</option>
+                    <option value="yes">Yes</option>
+                    <option value="no">No</option>
+                </select>
+
+                <div id="microchipNumberGroup" hidden>
+                    <label for="microchipNumber">
+                        Microchip Number *
+                    </label>
+                    <input type="text" id="microchipNumber">
+                </div>
+
+                <p id="createPetError" role="alert"></p>
+
+                <div class="modal-actions">
+                    <button type="button" id="cancelPetButton">
+                        Cancel
+                    </button>
+
+                    <button type="submit" id="savePetButton" disabled>
+                        Register Pet
+                    </button>
+                </div>
+
+            </form>
+
+        </dialog>
+
+        <!-- EDIT PET PROFILE -->
+
+        <dialog id="editPetModal" class="owner-modal pet-modal">
+
+            <h2>Edit Pet Profile</h2>
+            <p>Update the registered patient's information.</p>
+
+            <form id="editPetForm">
+
+                <input type="hidden" id="editPetId">
+
+                <label for="editPetOwner">Pet Owner</label>
+                <input type="text" id="editPetOwner" readonly>
+
+                <label for="editPetName">Pet Name *</label>
+                <input type="text" id="editPetName" required>
+
+                <label for="editPetSpecies">Species *</label>
+                <select id="editPetSpecies" required>
+                    <option value="">Select species</option>
+                    <option value="cat">Cat</option>
+                    <option value="dog">Dog</option>
+                    <option value="other">Other</option>
+                </select>
+
+                <div id="editOtherSpeciesGroup" hidden>
+                    <label for="editOtherSpecies">
+                        Specify Species *
+                    </label>
+                    <input type="text" id="editOtherSpecies">
+                </div>
+
+                <label for="editPetBreed">Breed (Optional)</label>
+                <input type="text" id="editPetBreed">
+
+                <label for="editPetSex">Sex *</label>
+                <select id="editPetSex" required>
+                    <option value="">Select sex</option>
+                    <option value="male">Male</option>
+                    <option value="female">Female</option>
+                </select>
+
+                <label for="editPetLifeStage">Life Stage *</label>
+                <select id="editPetLifeStage" required>
+                    <option value="">Select species first</option>
+                </select>
+
+                <label for="editPetBirthDate">Birth Date *</label>
+                <input type="date" id="editPetBirthDate" required>
+<div id="editPetBirthDateSelectors"></div>
+
+                <label for="editBirthDateType">Birth Date Type *</label>
+                <select id="editBirthDateType" required>
+                    <option value="">Select date type</option>
+                    <option value="exact">Exact</option>
+                    <option value="estimated">Estimated</option>
+                </select>
+
+                <label for="editMicrochipStatus">Microchipped? *</label>
+                <select id="editMicrochipStatus" required>
+                    <option value="">Select status</option>
+                    <option value="yes">Yes</option>
+                    <option value="no">No</option>
+                </select>
+
+                <div id="editMicrochipNumberGroup" hidden>
+                    <label for="editMicrochipNumber">
+                        Microchip Number *
+                    </label>
+                    <input type="text" id="editMicrochipNumber">
+                </div>
+
+                <p id="editPetError" role="alert"></p>
+
+                <div class="modal-actions">
+
+                    <button type="button" id="cancelEditPetButton">
+                        Cancel
+                    </button>
+
+                    <button type="submit" id="updatePetButton" disabled>
+                        Save Changes
+                    </button>
+
+                </div>
+
+            </form>
+
+        </dialog>
+
+        <!-- CLINICAL PROFILE PHOTO -->
+
+        <dialog id="petPhotoModal" class="owner-modal pet-modal">
+
+            <h2>Clinical Profile Photo</h2>
+            <p>Select a clinical profile photo for this patient.</p>
+
+            <form id="petPhotoForm">
+
+                <input type="hidden" id="photoPetId">
+
+                <div class="pet-photo-preview">
+
+                    <span id="petPhotoPlaceholder">
+                        🐾
+                    </span>
+
+                    <img
+                        id="petPhotoPreview"
+                        alt="Selected pet photo preview"
+                        hidden
+                    >
+
+                </div>
+
+                <label for="petPhotoInput">Select Photo</label>
+
+                <input
+                    type="file"
+                    id="petPhotoInput"
+                    accept="image/jpeg,image/png,image/webp"
+                    required
+                >
+
+                <p class="photo-help">
+                    Supported formats: JPG, PNG and WebP.
+                </p>
+
+                <p id="petPhotoError" role="alert"></p>
+
+                <div class="modal-actions">
+
+                    <button type="button" id="cancelPetPhotoButton">
+                        Cancel
+                    </button>
+
+                    <button type="submit" id="savePetPhotoButton" disabled>
+                        Upload Photo
+                    </button>
+
+                </div>
+
+            </form>
+
+        </dialog>
+
+        <footer>
+            Pawthy — Veterinary Management System
+        </footer>
+
+    </main>
+
+</body>
+</html>
