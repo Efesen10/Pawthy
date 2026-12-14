@@ -1,88 +1,97 @@
-# Pawthy — Sprint 3 Code Coverage Report
+# Pawthy - Sprint 3 Code Coverage Report
 
-**Owner:** Sıla Gevrek  
+**Owner:** Sila Gevrek  
 **Role:** Quality Assurance / Test Automation  
-**Version:** 0.2  
+**Version:** 0.3  
 **Related Issue:** #33  
-**CI Dependency:** #30
+**CI Dependency:** #30  
+**Related Pull Request:** #59
 
 ## 1. Objective
 
-The objective is to verify the automated Django tests and achieve at least 50% code coverage for the Sprint 3 MVP requirements.
+Verify the automated Django tests and achieve at least
+50% code coverage for the Sprint 3 MVP requirements.
 
 ## 2. Execution Environment
 
 | Field | Value |
 |---|---|
-| Execution Date | 13 December 2026 |
-| Branch | develop |
-| Commit SHA | b39863ec72bd1cd246b0fa4532fccbfe2b79dfac |
+| Execution Date | 14 December 2026 |
+| Branch | feature/33-qa-execution-evidence |
+| Branch Commit | f95a86efb8586998850096cca85b3f9cd0f048d0 |
+| Tested Merge Commit | db0fbf5ad37b6dba7502ec5c1a4785de8f790833 |
 | Python Version | 3.12.16 |
 | Coverage Version | 7.18.0 |
 | Test Database | SQLite |
 | CI Platform | GitHub Actions |
+| CI Run | 43 |
 | CI Status | Success |
 
 ## 3. Test Execution Results
 
 | Metric | Result |
 |---|---:|
-| Total Tests | 105 |
-| Passed | 105 |
-| Failed | 0 |
+| Total Tests | 135 |
+| Passed Tests | 135 |
+| Failed Tests | 0 |
 | Errors | 0 |
-| Skipped | 0 |
-| Execution Time | 84.391 seconds |
+| Skipped Tests | 0 |
+| Test Execution Time | 120.639 seconds |
+| Test Job Duration | 2 minutes 18 seconds |
 
-## 4. Code Coverage Results
+All automated tests completed successfully.
+
+## 4. QA Test Contributions
+
+The following regression test files were added
+as part of Issue #33:
+
+- `accounts/test_qa_regression.py`
+- `pets/test_qa_regression.py`
+
+| Test Category | Added Tests |
+|---|---:|
+| Unit Tests | 14 |
+| Database and Model Tests | 2 |
+| API and Authorization Tests | 14 |
+| Total New Tests | 30 |
+
+All 30 additional tests passed within the full
+automated test suite.
+
+## 5. Code Coverage Results
 
 | Metric | Result |
 |---|---:|
-| Total Measured Lines | 1380 |
-| Covered Lines | 1308 |
-| Uncovered Lines | 72 |
-| Required Coverage | 50% |
-| Actual Line Coverage | 94.78% |
-| Coverage Target | Met |
+| Minimum Required Coverage | 50% |
+| Total Statements | 1380 |
+| Covered Statements | 1309 |
+| Missed Statements | 71 |
+| Actual Line Coverage | 94.86% |
+| Rounded CI Coverage | 95% |
+| Coverage Threshold | PASS |
 
-## 5. Coverage Measurement
+The full automated test suite exceeds the required
+coverage threshold by 44.86 percentage points.
 
-The following commands were executed through the CI pipeline:
+## 6. Coverage Comparison
+
+| Metric | Previous | Current |
+|---|---:|---:|
+| Total Tests | 105 | 135 |
+| Passed Tests | 105 | 135 |
+| Failed Tests | 0 | 0 |
+| Covered Statements | 1308 | 1309 |
+| Missed Statements | 72 | 71 |
+| Line Coverage | 94.78% | 94.86% |
+
+The additional regression tests improve verification
+of existing functionality and authorization rules,
+even where code was already covered.
+
+## 7. Coverage Commands
 
 ```bash
 coverage run manage.py test
 coverage report --fail-under=50
 coverage xml
-```
-
-The coverage configuration excludes migrations, test files,
-virtual environments, settings, WSGI and ASGI files.
-
-The reported percentage represents full Django test-suite
-line coverage, including unit and API tests. Separate
-unit-only coverage and branch coverage were not measured.
-
-## 6. Test Evidence
-
-- [GitHub Actions CI Run](https://github.com/HUARGE/Pawthy/actions/runs/49120912289)
-- [Coverage Report Artifact](https://github.com/HUARGE/Pawthy/actions/runs/49120912289/artifacts/16678823612)
-
-## 7. Verification Status
-
-- [x] Automated test execution verified
-- [x] Coverage measurement verified
-- [x] Minimum 50% coverage achieved
-- [x] CI evidence documented
-- [ ] P0 test-case traceability completed
-- [ ] Manual and integration checks completed
-- [ ] Final QA verification completed
-
-## 8. Conclusion
-
-All 105 automated Django tests passed successfully.
-The measured line coverage is 94.78%, exceeding
-the required minimum of 50%.
-
-The coverage target has been achieved. Final QA approval
-remains pending until the planned P0 test cases and
-remaining manual checks are verified.
