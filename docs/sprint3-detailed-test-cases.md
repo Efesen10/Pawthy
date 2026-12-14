@@ -1,7 +1,7 @@
 # Pawthy — Sprint 3 Detailed Test Cases
 
 **Owner:** Sıla Gevrek — Quality Assurance / Test Automation  
-**Version:** 0.1 | **Status:** Proposed / Not Run  
+**Version:** 0.2 | **Status:** Automated Execution Completed / Final QA Pending  
 **Related issue:** #33
 
 ## 1. Test design rules
@@ -315,7 +315,7 @@ verification checklist and CI evidence.
 - Verify persistence across fresh login sessions.
 - Complete manual UI acceptance checks.
 - Verify temporary password disclosure behavior.
-- Measure unit-only coverage separately if required.
+- Unit-only coverage measurement completed: 51.45% (PASS).
 - Complete final defect and blocker review.
 - Obtain independent pull request approval.
 
@@ -337,3 +337,168 @@ Automated Test Execution: PASS
 Full-Suite Coverage Threshold: PASS
 
 Final QA Approval: PENDING
+
+
+## 7. Extended Unit Test Execution and Traceability
+
+**Execution Date:** 14 December 2026  
+**Branch:** feature/33-qa-execution-evidence  
+**Branch Commit:** 8706509  
+**CI Run:** 51  
+**Related Issue:** #33  
+**Related Pull Request:** #59
+
+### 7.1 Accounts Extended Unit Tests
+
+Source: `accounts/test_qa_unit_extended.py`
+
+| Test Class | Tests | Related P0 Cases | Result |
+|---|---:|---|---|
+| LoginValidationUnitTests | 5 | TC-07, TC-09 | Pass |
+| OwnerValidationUnitTests | 5 | TC-01, TC-02, TC-06 | Pass |
+| PasswordValidationUnitTests | 5 | TC-08, TC-09, TC-10 | Pass |
+| AccountPermissionUnitTests | 7 | TC-08, TC-11, TC-13, TC-16 | Pass |
+| Total | 22 | | Pass |
+
+Verified unit-level behavior includes:
+
+- Owner and veterinarian login input validation.
+- Missing and conflicting login identifiers.
+- Phone number normalization and validation.
+- Owner response representation.
+- Temporary password response representation.
+- Current password and confirmation validation.
+- Weak password rejection.
+- Role-based permission decisions.
+- First-login password-change permission gates.
+
+### 7.2 Pets Extended Unit Tests
+
+Source: `pets/test_qa_unit_extended.py`
+
+| Test Class | Tests | Related P0 Cases | Result |
+|---|---:|---|---|
+| PetValidationExtendedUnitTests | 7 | TC-18, TC-19, TC-21 | Pass |
+| PetUpdateExtendedUnitTests | 10 | TC-18, TC-19, TC-21 | Pass |
+| ObservationExtendedUnitTests | 6 | TC-24, TC-26, TC-27 | Pass |
+| ClinicalValidationExtendedUnitTests | 1 | TC-30, TC-31 | Pass |
+| PetPermissionExtendedUnitTests | 8 | TC-11, TC-13, TC-14, TC-15, TC-16, TC-28, TC-39 | Pass |
+| Total | 32 | | Pass |
+
+Verified unit-level behavior includes:
+
+- Species and life-stage validation.
+- Other species description requirements.
+- Estimated age calculation.
+- Microchip status and number consistency.
+- Partial pet update validation.
+- Observation symptom and description validation.
+- Notes-only and Normal / No Concerns observations.
+- Future observation timestamp rejection.
+- Future clinical visit date rejection.
+- Role-based read and write permission decisions.
+
+### 7.3 Vaccinations Extended Unit Tests
+
+Source: `vaccinations/test_qa_unit_extended.py`
+
+| Test Class | Tests | Result |
+|---|---:|---|
+| VaccinationValidationUnitTests | 6 | Pass |
+| VaccinationReminderUnitTests | 8 | Pass |
+| Total | 14 | Pass |
+
+Verified unit-level behavior includes:
+
+- Vaccination input validation.
+- Administration date validation.
+- Next due date validation.
+- Optional due dates.
+- Previous vaccination identifier validation.
+- Upcoming, due-today and overdue reminder states.
+- Completed and discontinued reminder states.
+- Reminder behavior for deceased pets.
+- Previous reminder completion.
+
+These tests provide supplementary regression coverage
+for the implemented vaccination module. They are not
+counted as additional P0 acceptance cases.
+
+### 7.4 Final Automated Execution Summary
+
+| Metric | Result |
+|---|---:|
+| Planned P0 Acceptance Cases | 41 |
+| Initial QA Unit Tests | 14 |
+| Extended QA Unit Tests | 68 |
+| Total QA Unit Tests Added | 82 |
+| Additional Database and Model Tests | 2 |
+| Additional API and Authorization Tests | 14 |
+| Total Additional QA Tests | 98 |
+| Total Automated Tests Executed | 203 |
+| Passed Automated Tests | 203 |
+| Failed Automated Tests | 0 |
+| Test Errors | 0 |
+| Skipped Tests | 0 |
+| Local Unit-Only Line Coverage | 51.45% |
+| Full-Suite Line Coverage | 95.14% |
+| Minimum Coverage Requirement | 50% |
+| GitHub Actions CI Status | Success |
+
+### 7.5 Coverage Progress
+
+| Measurement Stage | Unit-Only Line Coverage |
+|---|---:|
+| Initial measurement | 43.70% |
+| Accounts extension | 46.23% |
+| Pets extension | 48.99% |
+| Vaccinations extension | 51.45% |
+
+The minimum unit test coverage requirement has been
+achieved without reducing the measured source scope.
+
+### 7.6 Remaining Acceptance Verification
+
+The additional unit tests strengthen the evidence
+for the related P0 cases but do not independently
+verify every API, integration or manual assertion.
+
+The following verification activities remain open:
+
+- Complete remaining P0 authorization assertions.
+- Verify temporary password disclosure behavior.
+- Complete fresh-session persistence checks.
+- Verify estimated age and microchip UI presentation.
+- Verify empty-day diary behavior.
+- Verify clinical history presentation.
+- Complete remaining clinical record authorization checks.
+- Complete final defect and blocker review.
+- Obtain independent pull request approval.
+
+TC-29 remains Not Run pending integrated UI verification.
+
+Existing acceptance case statuses in Section 6.3
+remain applicable until further evidence is recorded.
+
+### 7.7 Final Automated QA Assessment
+
+All 68 extended unit tests passed.
+
+All 98 additional QA tests passed within the complete
+203-test automated suite.
+
+Unit-only coverage was measured locally.
+Full-suite coverage was confirmed by GitHub Actions.
+
+No automated test failures were observed.
+
+A non-blocking Node.js 20 deprecation warning was
+reported by GitHub Actions.
+
+**Automated Test Execution: PASS**
+
+**Unit-Only Coverage Threshold: PASS**
+
+**Full-Suite Coverage Threshold: PASS**
+
+**Final QA Approval: PENDING**
