@@ -64,14 +64,39 @@
           <div class="form-group">
             <label for="current_password">Current Temporary Password</label>
             <input type="password" id="current_password" class="form-control" required />
+            <small id="current-password-error"
+       aria-live="polite"
+       style="color:#dc2626; font-size:0.8rem; display:block; margin-top:5px;">
+</small>
           </div>
-          <div class="form-group">
-            <label for="new_password">New Password (min. 8 characters)</label>
-            <input type="password" id="new_password" class="form-control" minlength="8" required />
-          </div>
+         
+<div class="form-group">
+  <label for="new_password">New Password</label>
+
+  <input type="password"
+         id="new_password"
+         class="form-control"
+         required
+         aria-describedby="password-hint password-error" />
+
+  <small id="password-hint"
+         style="color:var(--muted); font-size:0.78rem; display:block; margin-top:6px;">
+    Use at least 8 characters. Special characters are recommended.
+  </small>
+
+  <small id="password-error"
+         aria-live="polite"
+         style="color:#dc2626; font-size:0.8rem; display:block; margin-top:5px;">
+  </small>
+</div>
+
           <div class="form-group">
             <label for="new_password_confirmation">Confirm New Password</label>
             <input type="password" id="new_password_confirmation" class="form-control" minlength="8" required />
+          <small id="confirm-password-error"
+       aria-live="polite"
+       style="color:#dc2626; font-size:0.8rem; display:block; margin-top:5px;">
+</small>
           </div>
           <button type="submit" class="btn btn-primary" style="width:100%;">
             Update Password & Sign In Again
@@ -147,28 +172,131 @@
         showAlert(err?.detail || "Invalid credentials. Please try again.");
       }
     });
+const newPasswordInput = document.getElementById("new_password");
+const passwordError = document.getElementById("password-error");
 
-    document.getElementById("change-password-form").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const cur = document.getElementById("current_password").value;
-      const nw = document.getElementById("new_password").value;
-      const conf = document.getElementById("new_password_confirmation").value;
+function validateNewPassword(password) {
+  if (password.length < 8) {
+    return "Password must be at least 8 characters.";
+  }
 
-      if (nw !== conf) {
-        showAlert("New passwords do not match.");
-        return;
-      }
+  if (/^\d+$/.test(password)) {
+    return "Password cannot consist entirely of numbers.";
+  }
 
-      try {
-        await changePassword(cur, nw, conf);
-        changePwdSection.classList.add("hidden");
-        loginSection.classList.remove("hidden");
-        document.getElementById("password").value = "";
-        showAlert("Password updated! Please sign in with your new password.", "success");
-      } catch (err) {
-        showAlert(err?.detail || "Could not update password.");
-      }
+  return "";
+}
+
+
+newPasswordInput.addEventListener("input", () => {
+  const password = newPasswordInput.value;
+  const error = password ? validateNewPassword(password) : "";
+
+  passwordError.textContent = error;
+  newPasswordInput.style.borderColor = error ? "#dc2626" : "";
+});
+
+const fieldMap = {
+  current_password: "current-password-error",
+  new_password: "password-error",
+  new_password_confirmation: "confirm-password-error"
+};
+
+function setFieldError(field, message) {
+  const element = document.getElementById(fieldMap[field]);
+  const input = document.getElementById(field);
+
+  if (element && input) {
+    element.textContent = message;
+    input.style.borderColor = message ? "#dc2626" : "";
+  }
+}
+
+Object.keys(fieldMap).forEach(field => {
+  if (field !== "new_password") {
+    document.getElementById(field).addEventListener("input", () => {
+      setFieldError(field, "");
     });
+  }
+});
+
+document.getElementById("change-password-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+
+  alertBox.className = "alert";
+
+  Object.keys(fieldMap).forEach(field => {
+    setFieldError(field, "");
+  });
+
+  const cur = document.getElementById("current_password").value;
+  const nw = document.getElementById("new_password").value;
+  const conf = document.getElementById("new_password_confirmation").value;
+
+  const validationError = validateNewPassword(nw);
+
+  if (validationError) {
+    setFieldError("new_password", validationError);
+    newPasswordInput.focus();
+    return;
+  }
+
+  if (nw === cur) {
+    setFieldError(
+      "new_password",
+      "The new password must be different from the current one."
+    );
+    newPasswordInput.focus();
+    return;
+  }
+
+  if (nw !== conf) {
+    setFieldError(
+      "new_password_confirmation",
+      "New passwords do not match."
+    );
+    return;
+  }
+
+  try {
+    await changePassword(cur, nw, conf);
+
+    document.getElementById("change-password-form").reset();
+    changePwdSection.classList.add("hidden");
+    loginSection.classList.remove("hidden");
+    document.getElementById("password").value = "";
+
+    showAlert(
+      "Password updated! Please sign in with your new password.",
+      "success"
+    );
+
+  } catch (err) {
+    const generalErrors = [];
+
+    if (Array.isArray(err?.errors) && err.errors.length > 0) {
+      err.errors.forEach(error => {
+        if (Object.hasOwn(fieldMap, error.field) && error.message) {
+          const element = document.getElementById(fieldMap[error.field]);
+          const previous = element?.textContent || "";
+
+          setFieldError(
+            error.field,
+            previous ? previous + " " + error.message : error.message
+          );
+        } else if (error.message) {
+          generalErrors.push(error.message);
+        }
+      });
+
+      if (generalErrors.length > 0) {
+        showAlert(generalErrors.join(" "));
+      }
+    } else {
+      showAlert(err?.detail || "Could not update password.");
+    }
+  }
+});
   </script>
 </body>
 </html>

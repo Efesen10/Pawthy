@@ -451,23 +451,32 @@ document.getElementById("observation-form").addEventListener("submit", async (e)
   const notes = document.getElementById("obs_notes").value.trim();
 
   const observations = [];
-  if (!normalNoConcerns) {
-    document.querySelectorAll(".symptom-checkbox:checked").forEach((cb) => {
-      const entry = { category: cb.dataset.category, symptom_code: cb.value };
-      if (cb.dataset.isOther === "true") {
-        const descInput = document.querySelector(
-          `.other-desc-input[data-for-code="${CSS.escape(cb.value)}"]`
-        );
-        const customDesc = descInput ? descInput.value.trim() : "";
-        if (!customDesc) {
-          showAlert("Please enter a custom description for selected 'Other' symptom.");
-          return;
-        }
-        entry.custom_description = customDesc;
+ if (!normalNoConcerns) {
+  for (const cb of document.querySelectorAll(".symptom-checkbox:checked")) {
+    const entry = {
+      category: cb.dataset.category,
+      symptom_code: cb.value
+    };
+
+    if (cb.dataset.isOther === "true") {
+      const descInput = document.querySelector(
+        `.other-desc-input[data-for-code="${CSS.escape(cb.value)}"]`
+      );
+
+      const customDesc = descInput ? descInput.value.trim() : "";
+
+      if (!customDesc) {
+        showAlert("Please enter a custom description for selected 'Other' symptom.");
+        descInput?.focus();
+        return;
       }
-      observations.push(entry);
-    });
+
+      entry.custom_description = customDesc;
+    }
+
+    observations.push(entry);
   }
+}
 
   if (!normalNoConcerns && observations.length === 0 && !notes) {
     showAlert("Please select a symptom, check 'Normal / No Concerns', or enter a note.");
@@ -484,28 +493,25 @@ document.getElementById("observation-form").addEventListener("submit", async (e)
 
   try {
     if (!selectedPet) return;
-    await apiFetch(`/pets/${selectedPet.id}/observations`, {
-      method: "POST",
-      body: {
-        ...(rawDate ? {observed_at: new Date(rawDate).toISOString()} : {}),
-        normal_no_concerns: normalNoConcerns,
-        observations,
-        ...(notes ? { notes } : {}),
-      },
-    });
-    showAlert("Daily health entry saved.", "success");
-    document.getElementById("normal_no_concerns").checked = false;
-    document.getElementById("obs_notes").value = "";
-    document.querySelectorAll(".symptom-checkbox").forEach((cb) => {
-      cb.checked = false;
-      cb.disabled = false;
-    });
-    document.querySelectorAll(".other-desc-input").forEach((inp) => {
-      inp.value = "";
-      inp.classList.add("hidden");
-    });
-    setDefaultObservedAt();
-    await loadObservations();
+   const isEditing = Boolean(editingObservationId);
+
+const endpoint = isEditing
+  ? `/pets/${selectedPet.id}/observations/${editingObservationId}`
+  : `/pets/${selectedPet.id}/observations`;
+
+await apiFetch(endpoint, {
+  method: isEditing ? "PATCH" : "POST",
+  body: payload,
+});
+    showAlert(
+  isEditing
+    ? "Daily health entry updated."
+    : "Daily health entry saved.",
+  "success"
+);
+
+resetObservationForm();
+await loadObservations();
   } catch (err) {
     showAlert(err?.detail || err?.errors?.[0]?.message || "Could not save observation.");
   }

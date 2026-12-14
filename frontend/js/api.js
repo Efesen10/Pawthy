@@ -39,14 +39,27 @@ export async function apiFetch(endpoint, options = {}) {
     data = null;
   }
 
-  if (response.status === 401 && auth) {
+if (response.status === 401 && auth) {
+    const role = getRole();
+    const hadToken = Boolean(getToken());
+
     sessionStorage.removeItem("pawthy_token");
     sessionStorage.removeItem("pawthy_role");
     sessionStorage.removeItem("pawthy_user");
-    window.location.href = "login.html";
-    throw data || { detail: "Session expired." };
-  }
 
+   if (hadToken) {
+    const message = data?.detail === "Token expired."
+        ? "Your session has expired. Please log in again."
+        : "Your session is no longer valid. Please log in again.";
+
+    alert(message);
+}
+
+    window.location.href =
+        role === "VETERINARIAN" ? "vet-login.html" : "login.html";
+
+    throw data || { detail: "Session is no longer valid." };
+}
   if (response.status === 403 && data?.code === "PASSWORD_CHANGE_REQUIRED") {
     window.location.href = "login.html?forcePasswordChange=1";
     throw data;
