@@ -2245,6 +2245,22 @@ if (clinicContactForm) {
 // Shared Pawthy theme
 const savedTheme = localStorage.getItem("pawthy_theme") || "light";
 document.documentElement.setAttribute("data-theme", savedTheme);
+
+if (document.body.classList.contains("vet-page")) {
+    const logoutButton = document.querySelector("#logoutButton, #signOutButton");
+
+    if (logoutButton) {
+        const themeButton = document.createElement("button");
+        themeButton.id = "theme-toggle";
+        themeButton.type = "button";
+        themeButton.className = "nav-item";
+        logoutButton.before(themeButton);
+
+        import("./auth.js").then(({ initTheme }) => {
+            initTheme("theme-toggle");
+        });
+    }
+}
 /* PET PROFILE LIST */
 
 const petsTable = document.getElementById("petsTableBody");

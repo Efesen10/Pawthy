@@ -1747,3 +1747,30 @@ html[data-theme="dark"] button {
     padding: 6px 2px;
     margin-top: 4px;
 }
+
+/* Sprint 4 - Veterinarian table readability */
+.owners-table th,
+.owners-table td {
+    padding: 12px 14px;
+    vertical-align: middle;
+    line-height: 1.5;
+}
+
+.owners-table th {
+    white-space: normal;
+}
+
+.table-wrapper {
+    max-width: 100%;
+}
+
+@media (max-width: 768px) {
+    .owners-table th,
+    .owners-table td {
+        padding: 10px 12px;
+    }
+}
+
+/* Prevent narrow table columns */
+.owners-table { min-width: 800px; }
+.owners-table td { overflow-wrap: break-word; }
