@@ -4,9 +4,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Pawthy | Vaccination Records</title>
-    <link rel="stylesheet" href="css/vet.css">
+    <link rel="stylesheet" href="css/vet.css?v=sprint4-header-actions1">
     <link rel="icon" type="image/png" href="assets/pawthy-logo.png">
-    <script src="js/vet.js" defer></script>
+    <script src="js/vet.js?v=sprint4-header-actions1" defer></script>
 </head>
 
 <body class="vet-page">
@@ -59,7 +59,7 @@
             </div>
 
             <p id="vaccinationsMessage" role="status">
-                Vaccination records will be available after backend integration.
+                Loading vaccination records...
             </p>
 
             <div class="table-wrapper">
@@ -172,8 +172,8 @@
 
         <div class="observation-details">
 
-            <label>Record ID</label>
-            <p id="vaccinationDetailId">—</p>
+            <label hidden>Record ID</label>
+            <p hidden id="vaccinationDetailId">—</p>
 
             <label>Pet Name</label>
             <p id="vaccinationDetailPet">—</p>

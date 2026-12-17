@@ -7,6 +7,43 @@ const loginError = document.getElementById("loginError");
 if (loginForm) {
     loginButton.disabled = false;
 
+    const passwordInput = document.getElementById("password");
+    const togglePassword = document.createElement("button");
+
+    togglePassword.type = "button";
+    togglePassword.className = "vet-password-toggle";
+    togglePassword.textContent = "Show password";
+    togglePassword.setAttribute("aria-controls", "password");
+    togglePassword.setAttribute("aria-pressed", "false");
+
+    passwordInput.after(togglePassword);
+
+    togglePassword.addEventListener("click", () => {
+        const visible = passwordInput.type === "password";
+        passwordInput.type = visible ? "text" : "password";
+        togglePassword.textContent = visible
+            ? "Hide password" : "Show password";
+        togglePassword.setAttribute("aria-pressed", String(visible));
+    });
+
+    const emailInput = document.getElementById("email");
+
+    [emailInput, passwordInput].forEach(input => {
+        input.addEventListener("input", () => {
+            input.setCustomValidity("");
+        });
+
+        input.addEventListener("invalid", () => {
+            input.setCustomValidity(
+                input.validity.valueMissing
+                    ? (input === emailInput
+                        ? "Please enter your email address."
+                        : "Please enter your password.")
+                    : "Please enter a valid email address."
+            );
+        });
+    });
+
     loginForm.addEventListener("submit", async (event) => {
         event.preventDefault();
 
@@ -30,7 +67,11 @@ if (loginForm) {
 
             if (!response.ok) {
                 throw new Error(
-                    data.detail || "Login failed. Please try again."
+                    response.status === 429
+                        ? "Too many login attempts. Please try again later."
+                        : response.status >= 500
+                            ? "Service unavailable. Please try again later."
+                            : "Invalid email or password."
                 );
             }
 
@@ -149,8 +190,23 @@ async function apiRequest(path, options = {}) {
         : await response.json();
 
     if (!response.ok) {
+        const fieldErrors = Array.isArray(data?.errors)
+            ? data.errors.map(item => {
+                const field = String(item.field || "")
+                    .replace(/_/g, " ");
+                const label = field.charAt(0).toUpperCase()
+                    + field.slice(1);
+                return field === "non field errors"
+                    ? item.message
+                    : `${label}: ${item.message}`;
+            }).join(" ")
+            : "";
+
         throw new Error(
-            data?.detail || "The request could not be completed."
+            data?.code === "EMAIL_ALREADY_EXISTS"
+                ? "Email: An account with this email already exists."
+                : fieldErrors || data?.detail
+                    || "The request could not be completed."
         );
     }
 
@@ -182,7 +238,11 @@ if (
     let searchTimer;
     let requestNumber = 0;
 
-    function showPassword(data) {
+    function showPassword(data, created = false) {
+        passwordModal.querySelector("h2").textContent = created
+            ? "Owner Account Created Successfully"
+            : "Temporary Password Reset Successfully";
+
         document.getElementById("generatedOwnerId").textContent =
             data.owner.id;
 
@@ -364,7 +424,7 @@ if (
             createModal.close();
             createForm.reset();
 
-            showPassword(data);
+            showPassword(data, true);
             loadOwners();
 
         } catch (error) {
@@ -1182,8 +1242,13 @@ if (vaccinationForm) {
         filtered.forEach(record => {
             const row = table.insertRow();
 
-            [record.petName, record.vaccine_name,
-             displayDate(record.administration_date), displayDate(record.next_due_date)]
+            (petContext
+                ? [record.vaccine_name,
+                   displayDate(record.administration_date),
+                   displayDate(record.next_due_date)]
+                : [record.petName, record.vaccine_name,
+                   displayDate(record.administration_date),
+                   displayDate(record.next_due_date)])
                 .forEach(value => {
                     row.insertCell().textContent = value || "—";
                 });
@@ -1221,6 +1286,21 @@ if (vaccinationForm) {
 
                 header.querySelector("h1").textContent =
                     `${petContext.pet.name} — Vaccinations`;
+
+                header.classList.add("pet-vaccination-header");
+
+                const panel = table.closest(".owners-panel");
+                panel.classList.add("pet-vaccination-panel");
+
+                table.closest("table")
+                    .querySelector("thead th").hidden = true;
+
+                if (!panel.querySelector(".pet-vaccination-title")) {
+                    const title = document.createElement("h2");
+                    title.className = "pet-vaccination-title";
+                    title.textContent = "Vaccinations";
+                    panel.prepend(title);
+                }
 
                 if (!header.querySelector(".pet-context-back")) {
                     const back = document.createElement("a");
@@ -1843,6 +1923,15 @@ if (appointmentForm) {
         message.textContent = "Loading appointments…";
         table.replaceChildren();
         const filters = {};
+        const fromDate = p1Field("appointmentFrom").value;
+        const toDate = p1Field("appointmentTo").value;
+
+        if (fromDate && toDate && fromDate > toDate) {
+            message.textContent =
+                "From date cannot be later than To date.";
+            return;
+        }
+
         if (filter.value) filters.status = filter.value;
         if (p1Field("appointmentFrom").value) filters.from = p1Stamp(p1Field("appointmentFrom").value,"00:00");
         if (p1Field("appointmentTo").value) {
@@ -1930,52 +2019,6 @@ if (appointmentForm) {
             endInput.value=String(Math.floor(mins/60)).padStart(2,"0")+":"+String(mins%60).padStart(2,"0");
         });
     }
-}
-// Vaccination Reminders - US-10
-
-const remindersTable = document.getElementById("remindersTableBody");
-
-// Legacy reminder initializer disabled to prevent duplicate requests.
-if (false && remindersTable) {
-    const modal=p1Field("reminderDetailsModal"), message=p1Field("remindersMessage"), filter=p1Field("reminderStatusFilter");
-    let rows=[], owners=new Map();
-    filter.disabled=false;
-    p1Field("reminderSearch").disabled=false;
-    let selectedReminder=null;
-    p1Option(filter,"DISCONTINUED","Discontinued");
-    function render() {
-        const query=p1Field("reminderSearch").value.toLowerCase();
-        remindersTable.replaceChildren();
-        const filtered=rows.filter(r=>(!filter.value||r.status===filter.value) && [r.pet_name,owners.get(r.owner_id),r.owner_id,r.vaccine_name].join(" ").toLowerCase().includes(query));
-        filtered.forEach(r=>{
-            const row=remindersTable.insertRow();
-            const owner=owners.get(r.owner_id)||r.owner_id;
-            [r.pet_name,owner,r.vaccine_name,r.due_date,r.status].forEach(v=>p1Cell(row,v));
-            p1Button(row.insertCell(),"Details",()=>{
-                const values={Pet:r.pet_name,Owner:owner,OwnerId:r.owner_id,Vaccine:r.vaccine_name,Due:r.due_date,Status:r.status};
-                Object.entries(values).forEach(([k,v])=>p1Field("reminderDetail"+k).textContent=v||"—");
-                selectedReminder=r;
-                p1Field("recordReminderVaccination").disabled=["COMPLETED","DISCONTINUED"].includes(r.status);
-                modal.showModal();
-            });
-        });
-        message.textContent=filtered.length?"":"No vaccination reminders.";
-        for(const [id,status] of [["upcomingCount","UPCOMING"],["dueTodayCount","DUE_TODAY"],["overdueCount","OVERDUE"],["completedCount","COMPLETED"]])
-            p1Field(id).textContent=rows.filter(r=>r.status===status).length;
-    }
-    p1Field("closeReminderDetails").addEventListener("click",()=>modal.close());
-    p1Field("recordReminderVaccination").addEventListener("click",()=>{
-        if(selectedReminder) window.location.href="vet-vaccinations.html?"+new URLSearchParams({previous:selectedReminder.id,pet:selectedReminder.pet_id});
-    });
-    filter.addEventListener("change",render);
-    p1Field("reminderSearch").addEventListener("input",render);
-    (async()=>{
-        try{
-            const statuses=["UPCOMING","DUE_TODAY","OVERDUE","COMPLETED","DISCONTINUED"];
-            const [groups,ownerRows]=await Promise.all([Promise.all(statuses.map(status=>p1All("/vaccination-reminders",{status}))),p1All("/pet-owners")]);
-            rows=groups.flat().sort((a,b)=>a.due_date.localeCompare(b.due_date));owners=new Map(ownerRows.map(o=>[o.id,o.full_name]));render();
-        }catch(err){message.textContent=err.message;}
-    })();
 }
 // Shared Veterinarian Navigation
 
@@ -2707,8 +2750,47 @@ if (document.body.classList.contains("vet-page")) {
         const themeButton = document.createElement("button");
         themeButton.id = "theme-toggle";
         themeButton.type = "button";
-        themeButton.className = "nav-item";
-        logoutButton.before(themeButton);
+        themeButton.className = "vet-theme-toggle";
+        themeButton.setAttribute("aria-label", "Switch color theme");
+
+        const profile = document.querySelector(".user-profile");
+        const header = document.querySelector(".page-header");
+
+        const headerActions = document.createElement("div");
+        headerActions.className = "vet-header-actions";
+        headerActions.appendChild(themeButton);
+
+        if (!location.pathname.endsWith("vet-dashboard.html")) {
+            const dashboardLink = document.createElement("a");
+            dashboardLink.href = "vet-dashboard.html";
+            dashboardLink.className = "vet-dashboard-link";
+            dashboardLink.textContent = "← Dashboard";
+            headerActions.appendChild(dashboardLink);
+        }
+
+        if (profile) {
+            profile.prepend(headerActions);
+        } else if (header) {
+            header.before(headerActions);
+        } else {
+            const main = document.querySelector("main");
+            if (main) main.prepend(headerActions);
+            else document.body.prepend(headerActions);
+        }
+
+        function updateThemeLabel() {
+            const dark = document.documentElement.dataset.theme === "dark";
+            const label = dark ? "Switch to light mode" : "Switch to dark mode";
+            themeButton.title = label;
+            themeButton.setAttribute("aria-label", label);
+        }
+
+        new MutationObserver(updateThemeLabel).observe(
+            document.documentElement,
+            { attributes: true, attributeFilter: ["data-theme"] }
+        );
+
+        updateThemeLabel();
 
         import("./auth.js").then(({ initTheme }) => {
             initTheme("theme-toggle");
@@ -2842,6 +2924,7 @@ if (petsTable) {
                 const back = document.createElement("a");
                 back.href = `vet-pets.html?${new URLSearchParams({ownerId})}`;
                 back.textContent = "← Back to Owner";
+                back.hidden = true;
 
                 header.querySelector("div").prepend(back);
 
@@ -2876,10 +2959,96 @@ if (petsTable) {
                     navigation.appendChild(button);
                 });
 
-                header.after(navigation);
+                const layout = document.createElement("section");
+                layout.className = "pet-overview-layout";
+
+                const overview = document.createElement("div");
+                overview.className = "pet-overview-active";
+                overview.textContent = "Overview";
+                overview.setAttribute("aria-current", "page");
+                navigation.prepend(overview);
+
+                const card = document.createElement("article");
+                card.className = "pet-overview-card";
+
+                const heading = document.createElement("h2");
+                heading.textContent = pet.name;
+                card.appendChild(heading);
+
+                const subtitle = document.createElement("p");
+                subtitle.className = "pet-overview-subtitle";
+                subtitle.textContent = pet.breed || displayLabel(pet.species_code);
+                card.appendChild(subtitle);
+
+                const details = document.createElement("dl");
+                details.className = "pet-overview-details";
+
+                const fields = [
+                    ["Pet Owner", owner.full_name],
+                    ["Species", pet.species_code === "OTHER"
+                        ? (pet.other_species_name || "Other")
+                        : displayLabel(pet.species_code)],
+                    ["Breed", pet.breed],
+                    ["Sex", displayLabel(pet.sex)],
+                    ["Life Stage", displayLabel(pet.life_stage)],
+                    ["Birth Date", displayDate(pet.date_of_birth)],
+                    ["Birth Date Type", displayLabel(pet.birth_date_accuracy)],
+                    ["Microchipped", displayLabel(pet.microchip_status)]
+                ];
+
+                fields.forEach(([label, value]) => {
+                    const item = document.createElement("div");
+                    const term = document.createElement("dt");
+                    const description = document.createElement("dd");
+
+                    term.textContent = label;
+                    description.textContent = value || "—";
+
+                    item.append(term, description);
+                    details.appendChild(item);
+                });
+
+                card.appendChild(details);
+
+                const edit = document.createElement("button");
+                edit.type = "button";
+                edit.className = "pet-overview-edit";
+                edit.textContent = "Edit Profile";
+                edit.addEventListener("click", () => openPetEditor(pet));
+
+                card.appendChild(edit);
+                card.appendChild(navigation);
+
+                const content = document.createElement("article");
+                content.className = "pet-workspace-content";
+
+                const title = document.createElement("h2");
+                title.textContent = "Overview";
+
+                const summary = document.createElement("p");
+                summary.textContent = "Manage this pet's health records using the profile navigation.";
+
+                content.append(title, summary);
+                layout.append(card, content);
+
+                header.after(layout);
 
                 allPets = [pet];
                 renderPets();
+
+                petsTable.closest(".owners-panel").hidden = true;
+
+                const editParams = new URLSearchParams(window.location.search);
+
+                if (editParams.get("edit") === "1") {
+                    editParams.delete("edit");
+                    window.history.replaceState(
+                        window.history.state,
+                        "",
+                        window.location.pathname + "?" + editParams.toString()
+                    );
+                    openPetEditor(pet);
+                }
 
                 return;
             }
@@ -3146,6 +3315,29 @@ if (observationsTable) {
 
         const pet = pets.find(p => p.id === petSelect.value);
 
+        if (pet && petSelect.disabled &&
+            new URLSearchParams(window.location.search).get("petId") === pet.id) {
+
+            const panel = observationsTable.closest(".owners-panel");
+
+            panel.classList.add("pet-observation-panel");
+
+            document.querySelector(".page-header")
+                .classList.add("pet-observation-header");
+
+            petSelect.closest(".filter-group").hidden = true;
+
+            observationsTable.closest("table")
+                .querySelectorAll("thead th")[1].hidden = true;
+
+            if (!panel.querySelector(".pet-observation-title")) {
+                const title = document.createElement("h2");
+                title.className = "pet-observation-title";
+                title.textContent = "Health Observations";
+                panel.prepend(title);
+            }
+        }
+
         if (!pet) {
             message.textContent = "Please select a pet.";
             return;
@@ -3183,7 +3375,8 @@ if (observationsTable) {
 
                 const values = [
                     formatDate(observation.observed_at),
-                    pet.name,
+                    ...(observationsTable.closest(".pet-observation-panel")
+                        ? [] : [pet.name]),
                     formatSymptoms(observation),
                     observation.notes || "—"
                 ];
@@ -3395,8 +3588,12 @@ if (clinicalTable) {
         filtered.forEach(record => {
             const row = document.createElement("tr");
 
+            const scoped = clinicalTable.closest(
+                ".pet-clinical-panel"
+            );
+
             const values = [
-                record.petName,
+                ...(scoped ? [] : [record.petName]),
                 displayDate(record.visit_date),
                 displayLabel(record.visit_type),
                 record.diagnosis
@@ -3445,6 +3642,21 @@ if (clinicalTable) {
                 header.querySelector("h1").textContent =
                     `${context.pet.name} — Clinical Records`;
 
+                header.classList.add("pet-clinical-header");
+
+                const panel = clinicalTable.closest(".owners-panel");
+                panel.classList.add("pet-clinical-panel");
+
+                clinicalTable.closest("table")
+                    .querySelector("thead th").hidden = true;
+
+                if (!panel.querySelector(".pet-clinical-title")) {
+                    const title = document.createElement("h2");
+                    title.className = "pet-clinical-title";
+                    title.textContent = "Clinical Records";
+                    panel.prepend(title);
+                }
+
                 const back = document.createElement("a");
                 back.href = `vet-pets.html?${new URLSearchParams({
                     ownerId: context.ownerId,
@@ -3485,7 +3697,11 @@ if (clinicalTable) {
             }
 
             records = loadedRecords.sort((a, b) =>
-                b.visit_date.localeCompare(a.visit_date)
+                b.visit_date.localeCompare(a.visit_date) ||
+                String(b.created_at || "").localeCompare(
+                    String(a.created_at || "")
+                ) ||
+                String(a.id).localeCompare(String(b.id))
             );
 
             search.disabled = false;
@@ -3612,6 +3828,73 @@ if (document.getElementById("dashboardSection")) {
 
         let records = [];
         let petContext = null;
+        let reminderTab = "active";
+
+        function setupPetReminderTabs() {
+            const panel = table.closest(".owners-panel");
+            panel.classList.add("pet-reminder-panel");
+
+            document.querySelector(".reminder-summary").hidden = true;
+
+            const header = document.querySelector(".page-header");
+            header.classList.add("pet-reminder-header");
+
+            const heading = panel.querySelector(".owners-toolbar h2");
+            heading.textContent = "Vaccination Reminders";
+
+            const tabs = document.createElement("div");
+            tabs.className = "pet-reminder-tabs";
+            tabs.setAttribute("role", "group");
+            tabs.setAttribute("aria-label", "Reminder history");
+
+            const buttons = [];
+
+            [
+                ["Active", "active"],
+                ["Completed history", "history"]
+            ].forEach(([label, value]) => {
+                const button = document.createElement("button");
+                button.type = "button";
+                button.textContent = label;
+                button.setAttribute(
+                    "aria-pressed",
+                    String(reminderTab === value)
+                );
+
+                button.addEventListener("click", () => {
+                    reminderTab = value;
+
+                    buttons.forEach(item => {
+                        item.button.setAttribute(
+                            "aria-pressed",
+                            String(item.value === value)
+                        );
+                    });
+
+                    render();
+                });
+
+                buttons.push({button, value});
+                tabs.appendChild(button);
+            });
+
+            panel.querySelector(".owners-toolbar").after(tabs);
+
+            const headers = table.closest("table")
+                .querySelectorAll("thead th");
+
+            headers[0].hidden = true;
+            headers[1].hidden = true;
+            headers[3].textContent = "Next due date";
+            headers[5].textContent = "Action";
+
+            const note = document.createElement("p");
+            note.className = "pet-reminder-note";
+            note.textContent =
+                "Contact the owner to arrange an appointment.";
+
+            panel.appendChild(note);
+        }
 
         const labels = {
             UPCOMING: "Upcoming",
@@ -3665,6 +3948,12 @@ if (document.getElementById("dashboardSection")) {
             ].includes(r.status);
 
             recordButton.onclick = () => {
+                if (recordButton.disabled || ![
+                    "UPCOMING", "DUE_TODAY", "OVERDUE"
+                ].includes(r.status)) {
+                    return;
+                }
+
                 const params = new URLSearchParams({
                     previous: r.id,
                     pet: r.pet_id,
@@ -3684,7 +3973,11 @@ if (document.getElementById("dashboardSection")) {
             const q = search.value.trim().toLowerCase();
 
             const filtered = records.filter(r =>
-                (!filter.value || r.status === filter.value) &&
+                (petContext
+                    ? (reminderTab === "active"
+                        ? ["UPCOMING", "DUE_TODAY", "OVERDUE"].includes(r.status)
+                        : ["COMPLETED", "DISCONTINUED"].includes(r.status))
+                    : (!filter.value || r.status === filter.value)) &&
                 [r.pet_name, r.ownerName, r.owner_id, r.vaccine_name]
                     .some(v => String(v || "").toLowerCase().includes(q))
             );
@@ -3692,19 +3985,24 @@ if (document.getElementById("dashboardSection")) {
             filtered.forEach(r => {
                 const row = table.insertRow();
 
-                [
-                    r.pet_name,
-                    r.ownerName,
-                    r.vaccine_name,
-                    displayDate(r.due_date),
-                    labels[r.status]
-                ].forEach(value => {
+                const values = petContext
+                    ? [r.vaccine_name, displayDate(r.due_date)]
+                    : [r.pet_name, r.ownerName,
+                       r.vaccine_name, displayDate(r.due_date)];
+
+                values.forEach(value => {
                     row.insertCell().textContent = value || "—";
                 });
 
+                const status = document.createElement("span");
+                status.className = "pet-reminder-status";
+                status.dataset.status = r.status;
+                status.textContent = labels[r.status] || "—";
+                row.insertCell().appendChild(status);
+
                 const button = document.createElement("button");
                 button.type = "button";
-                button.textContent = "View Details";
+                button.textContent = petContext ? "View record" : "View Details";
                 button.addEventListener("click", () => showDetails(r));
                 row.insertCell().appendChild(button);
             });
@@ -3789,6 +4087,8 @@ if (document.getElementById("dashboardSection")) {
                         r => r.status === status
                     ).length;
                 });
+
+                if (petContext) setupPetReminderTabs();
 
                 search.disabled = false;
                 filter.disabled = false;
@@ -3998,4 +4298,157 @@ document.querySelectorAll('input[type="date"]').forEach(input => {
     if (input) {
         setupQuickDatePicker(input);
     }
+});
+
+
+/* Sprint 4 - Shared module workspace */
+
+async function mountPetWorkspace() {
+    const pages = [
+        ["Overview", "vet-pets.html"],
+        ["Health Observations", "vet-observations.html"],
+        ["Clinical Records", "vet-clinical.html"],
+        ["Vaccinations", "vet-vaccinations.html"],
+        ["Reminders", "vet-reminders.html"]
+    ];
+
+    const page = location.pathname.split("/").pop();
+
+    if (!pages.some(item => item[1] === page)) return;
+
+    const params = new URLSearchParams(location.search);
+
+    if (!params.get("ownerId") || !params.get("petId")) return;
+
+    if (sessionStorage.getItem("pawthy_role") !== "VETERINARIAN") return;
+
+    const context = await getClinicalPetContext();
+    if (!context) return;
+
+    const { ownerId, petId, pet } = context;
+
+    const owner = await apiRequest(
+        "/pet-owners/" + encodeURIComponent(ownerId)
+    );
+
+    if (owner.id !== ownerId) return;
+
+    const main = document.querySelector(".main-content");
+    const header = main?.querySelector(".page-header");
+
+    if (!main || !header) return;
+
+    const query = new URLSearchParams({ ownerId, petId });
+
+    const breadcrumb = document.createElement("nav");
+    breadcrumb.className = "pet-breadcrumb";
+    breadcrumb.setAttribute("aria-label", "Breadcrumb");
+
+    const ownersLink = document.createElement("a");
+    ownersLink.href = "vet-owners.html";
+    ownersLink.textContent = "Pet Owners";
+
+    const ownerLink = document.createElement("a");
+    ownerLink.href = "vet-pets.html?" +
+        new URLSearchParams({ ownerId });
+    ownerLink.textContent = owner.full_name;
+
+    const petLink = document.createElement("a");
+    petLink.href = "vet-pets.html?" + query;
+    petLink.textContent = pet.name;
+
+    breadcrumb.append(
+        ownersLink, " › ", ownerLink, " › ", petLink
+    );
+
+    const backToOwner = document.createElement("a");
+    backToOwner.className = "pet-workspace-back";
+    backToOwner.href = ownerLink.href;
+    backToOwner.textContent = "← Back to Owner";
+
+    main.prepend(breadcrumb, backToOwner);
+
+    if (page === "vet-pets.html") return;
+
+    const layout = document.createElement("section");
+    layout.className = "pet-overview-layout";
+
+    const card = document.createElement("article");
+    card.className = "pet-overview-card";
+
+    const title = document.createElement("h2");
+    title.textContent = pet.name;
+
+    const subtitle = document.createElement("p");
+    subtitle.className = "pet-overview-subtitle";
+    subtitle.textContent = "Owner: " + owner.full_name;
+
+    const details = document.createElement("dl");
+    details.className = "pet-overview-details";
+
+    const fields = [
+        ["Species", pet.species_code === "OTHER"
+            ? pet.other_species_name || "Other"
+            : displayLabel(pet.species_code)],
+        ["Breed", pet.breed],
+        ["Sex", displayLabel(pet.sex)],
+        ["Birth Date", displayDate(pet.date_of_birth)],
+        ["Microchipped", displayLabel(pet.microchip_status)]
+    ];
+
+    fields.forEach(([label, value]) => {
+        const item = document.createElement("div");
+        const term = document.createElement("dt");
+        const description = document.createElement("dd");
+
+        term.textContent = label;
+        description.textContent = value || "—";
+
+        item.append(term, description);
+        details.appendChild(item);
+    });
+
+    const edit = document.createElement("a");
+    edit.className = "pet-workspace-edit-link";
+    const editParams = new URLSearchParams(query);
+    editParams.set("edit", "1");
+    edit.href = "vet-pets.html?" + editParams.toString();
+    edit.textContent = "Edit Profile";
+
+    const navigation = document.createElement("nav");
+    navigation.className = "pet-context-navigation";
+    navigation.setAttribute("aria-label", "Pet navigation");
+
+    pages.forEach(([label, target]) => {
+        const link = document.createElement("a");
+
+        link.href = target + "?" + query;
+        link.textContent = label;
+
+        if (target === page) {
+            link.className = "pet-overview-active";
+            link.setAttribute("aria-current", "page");
+        }
+
+        navigation.appendChild(link);
+    });
+
+    card.append(title, subtitle, details, edit, navigation);
+
+    const content = document.createElement("div");
+    content.className = "pet-module-content";
+
+    const sections = Array.from(main.children).filter(
+        item => item.tagName === "SECTION"
+    );
+
+    header.before(layout);
+    layout.append(card, content);
+
+    content.appendChild(header);
+    sections.forEach(section => content.appendChild(section));
+}
+
+mountPetWorkspace().catch(error => {
+    console.warn("Pet workspace could not be loaded:", error.message);
 });
