@@ -441,7 +441,7 @@ if (
 
                 petOwner.replaceChildren(
                     new Option(
-                        `${owner.full_name} (${owner.id})`,
+                        `${displayOwner(owner)}`,
                         owner.id,
                         true,
                         true
@@ -479,7 +479,7 @@ if (
             owners.forEach(owner => {
                 petOwner.add(
                     new Option(
-                        `${owner.full_name} (${owner.id})`,
+                        `${displayOwner(owner)}`,
                         owner.id
                     )
                 );
@@ -852,6 +852,43 @@ const p1Date = stamp => {
     return v.year+"-"+v.month+"-"+v.day;
 };
 const p1Time = stamp => new Date(stamp).toLocaleTimeString("en-GB", { timeZone: "Europe/Istanbul", hour: "2-digit", minute: "2-digit" });
+
+// Sprint 4 - Consistent display dates
+
+// Sprint 4 - Human-readable enum labels
+
+function displayOwner(owner) {
+    return owner.phone_number
+        ? `${owner.full_name} (${owner.phone_number})`
+        : owner.full_name;
+}
+
+function displayLabel(value) {
+    if (!value) return "—";
+    return String(value)
+        .toLowerCase()
+        .replaceAll("_", " ")
+        .replace(/\b[a-z]/g, letter => letter.toUpperCase());
+}
+
+function displayDate(value) {
+    if (!value) return "—";
+    const text = String(value);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(text)) {
+        return text.split("-").reverse().join(".");
+    }
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return "—";
+    return p1Date(date).split("-").reverse().join(".");
+}
+
+function displayDateTime(value) {
+    if (!value) return "—";
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return "—";
+    return displayDate(date) + " " + p1Time(date);
+}
+
 function p1Cell(row, text) { row.insertCell().textContent = text ?? "—"; }
 function p1Button(cell, label, action) {
     const button = document.createElement("button");
@@ -904,7 +941,7 @@ if (vaccinationForm) {
             (!editing || r.id !== editing.id)
         ).forEach(r => {
             previous.add(new Option(
-                r.vaccine_name + " - " + r.administration_date,
+                r.vaccine_name + " - " + displayDate(r.administration_date),
                 r.id
             ));
         });
@@ -1118,8 +1155,8 @@ if (vaccinationForm) {
             vaccinationDetailId: record.id,
             vaccinationDetailPet: record.petName,
             vaccinationDetailName: record.vaccine_name,
-            vaccinationDetailDate: record.administration_date,
-            vaccinationDetailDue: record.next_due_date,
+            vaccinationDetailDate: displayDate(record.administration_date),
+            vaccinationDetailDue: displayDate(record.next_due_date),
             vaccinationDetailNotes: record.additional_notes
         };
 
@@ -1136,7 +1173,9 @@ if (vaccinationForm) {
 
         const filtered = records.filter(r =>
             [r.id, r.petName, r.vaccine_name,
-             r.administration_date, r.next_due_date]
+             r.administration_date, r.next_due_date,
+             displayDate(r.administration_date),
+             displayDate(r.next_due_date)]
                 .some(v => String(v || "").toLowerCase().includes(query))
         );
 
@@ -1144,7 +1183,7 @@ if (vaccinationForm) {
             const row = table.insertRow();
 
             [record.petName, record.vaccine_name,
-             record.administration_date, record.next_due_date]
+             displayDate(record.administration_date), displayDate(record.next_due_date)]
                 .forEach(value => {
                     row.insertCell().textContent = value || "—";
                 });
@@ -1742,7 +1781,7 @@ if (appointmentForm) {
                     p1Time(item.ends_at);
 
                 const status = document.createElement("span");
-                status.textContent = item.status;
+                status.textContent = displayLabel(item.status);
 
                 row.append(time, status);
                 content.appendChild(row);
@@ -1792,7 +1831,7 @@ if (appointmentForm) {
     function show(a) {
         selected = a;
         const values = {Id:a.id, Owner:a.owner_name || a.owner_id, Pets:a.pets.map(p=>p.pet_name).join(", "),
-            Date:p1Date(a.starts_at), Start:p1Time(a.starts_at), End:p1Time(a.ends_at), Status:a.status,
+            Date:displayDate(a.starts_at), Start:p1Time(a.starts_at), End:p1Time(a.ends_at), Status:displayLabel(a.status),
             Reason:a.visit_reason, Notes:a.notes};
         Object.entries(values).forEach(([k,v])=>p1Field("appointmentDetail"+k).textContent=v || "—");
         p1Field("editAppointmentButton").disabled = a.status !== "CONFIRMED";
@@ -1815,7 +1854,7 @@ if (appointmentForm) {
             const rows = await p1All("/appointments",filters);
             rows.forEach(a=>{
                 const row=table.insertRow();
-                [a.owner_name || a.owner_id,a.pets.map(p=>p.pet_name).join(", "),p1Date(a.starts_at),p1Time(a.starts_at),p1Time(a.ends_at),a.status].forEach(v=>p1Cell(row,v));
+                [a.owner_name || a.owner_id,a.pets.map(p=>p.pet_name).join(", "),displayDate(a.starts_at),p1Time(a.starts_at),p1Time(a.ends_at),displayLabel(a.status)].forEach(v=>p1Cell(row,v));
                 p1Button(row.insertCell(),"Details",()=>show(a));
             });
             message.textContent = rows.length ? "" : "No appointments.";
@@ -1841,7 +1880,7 @@ if (appointmentForm) {
         modal.showModal();
         try {
             const rows=await p1All("/pet-owners");
-            rows.forEach(o=>p1Option(ownerSelect,o.id,o.full_name+" ("+o.id+")",o.id===a?.owner_id));
+            rows.forEach(o=>p1Option(ownerSelect,o.id,displayOwner(o),o.id===a?.owner_id));
             ownerSelect.disabled=!!a;
             if(a) await loadPets(a.pets.map(p=>p.pet_id));
         } catch(err) { error.textContent=err.message; }
@@ -2087,7 +2126,23 @@ function openPetEditor(pet) {
     editPetForm.reset();
 
     field("editPetId").value = pet.id;
-    field("editPetOwner").value = pet.owner_id;
+    const ownerField = field("editPetOwner");
+    ownerField.value = "Loading owner...";
+
+    apiRequest(`/pet-owners/${encodeURIComponent(pet.owner_id)}`)
+        .then(owner => {
+            if (field("editPetId").value !== pet.id) return;
+            if (owner.id !== pet.owner_id) {
+                ownerField.value = "Unable to verify owner";
+                return;
+            }
+            ownerField.value = displayOwner(owner);
+        })
+        .catch(() => {
+            if (field("editPetId").value === pet.id) {
+                ownerField.value = "Unable to load owner";
+            }
+        });
     field("editPetName").value = pet.name;
     field("editPetSpecies").value = pet.species_code.toLowerCase();
 
@@ -2693,10 +2748,10 @@ if (petsTable) {
             const values = [
                 pet.name,
                 pet.species_code === "OTHER"
-                    ? pet.other_species_name
-                    : pet.species_code,
+                    ? (pet.other_species_name || "Other")
+                    : displayLabel(pet.species_code),
                 pet.breed || "—",
-                pet.sex
+                displayLabel(pet.sex)
             ];
 
             values.forEach(value => {
@@ -3047,11 +3102,7 @@ if (observationsTable) {
     }
 
     function formatDate(value) {
-        return value
-            ? new Date(value).toLocaleString("en-GB", {
-                timeZone: "Europe/Istanbul"
-            })
-            : "—";
+        return displayDateTime(value);
     }
 
     function formatSymptoms(observation) {
@@ -3061,8 +3112,7 @@ if (observationsTable) {
 
         return (observation.observations || [])
             .map(item => {
-                const name = item.symptom_code
-                    .replaceAll("_", " ");
+                const name = displayLabel(item.symptom_code);
 
                 return item.custom_description
                     ? `${name}: ${item.custom_description}`
@@ -3226,7 +3276,7 @@ if (observationsTable) {
 
             pets.forEach(pet => {
                 petSelect.add(new Option(
-                    `${pet.name} (${pet.owner_id})`,
+                    scoped ? pet.name : context ? pet.name : `${pet.name} (${pet.owner_id})`,
                     pet.id
                 ));
             });
@@ -3302,8 +3352,8 @@ if (clinicalTable) {
         const details = {
             clinicalDetailId: record.id,
             clinicalDetailPet: record.petName,
-            clinicalDetailDate: record.visit_date,
-            clinicalDetailType: record.visit_type,
+            clinicalDetailDate: displayDate(record.visit_date),
+            clinicalDetailType: displayLabel(record.visit_type),
             clinicalDetailReason: record.reason_for_visit,
             clinicalDetailFindings: record.clinical_findings,
             clinicalDetailDiagnosis: record.diagnosis,
@@ -3333,7 +3383,9 @@ if (clinicalTable) {
                 record.id,
                 record.petName,
                 record.visit_date,
+                displayDate(record.visit_date),
                 record.visit_type,
+                displayLabel(record.visit_type),
                 record.diagnosis
             ].some(value =>
                 String(value || "").toLowerCase().includes(query)
@@ -3345,8 +3397,8 @@ if (clinicalTable) {
 
             const values = [
                 record.petName,
-                record.visit_date,
-                record.visit_type,
+                displayDate(record.visit_date),
+                displayLabel(record.visit_type),
                 record.diagnosis
             ];
 
@@ -3552,6 +3604,10 @@ if (document.getElementById("dashboardSection")) {
         const filter = field("reminderStatusFilter");
         const message = field("remindersMessage");
         const modal = field("reminderDetailsModal");
+
+        field("closeReminderDetails").addEventListener("click", () => {
+            modal.close();
+        });
         const recordButton = field("recordReminderVaccination");
 
         let records = [];
@@ -3596,7 +3652,7 @@ if (document.getElementById("dashboardSection")) {
                 reminderDetailOwner: r.ownerName,
                 reminderDetailOwnerId: r.owner_id,
                 reminderDetailVaccine: r.vaccine_name,
-                reminderDetailDue: r.due_date,
+                reminderDetailDue: displayDate(r.due_date),
                 reminderDetailStatus: labels[r.status]
             };
 
@@ -3640,7 +3696,7 @@ if (document.getElementById("dashboardSection")) {
                     r.pet_name,
                     r.ownerName,
                     r.vaccine_name,
-                    r.due_date,
+                    displayDate(r.due_date),
                     labels[r.status]
                 ].forEach(value => {
                     row.insertCell().textContent = value || "—";
