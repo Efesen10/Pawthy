@@ -1,0 +1,54 @@
+# Sadece lokal gelistirme ve test icin
+services:
+  db:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: pawthy
+      MYSQL_ROOT_PASSWORD: pawthy-dev
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-ppawthy-dev"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  web:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      DEBUG: "True"
+      DB_ENGINE: mysql
+      DB_NAME: pawthy
+      DB_USER: root
+      DB_PASSWORD: pawthy-dev
+      DB_HOST: db
+      DB_PORT: "3306"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  sonarqube:
+    image: sonarqube:community
+    profiles: ["sonar"]
+    ports:
+      - "9000:9000"
+    environment:
+      SONAR_ES_BOOTSTRAP_CHECKS_DISABLE: "true"
+    volumes:
+      - sonar_data:/opt/sonarqube/data
+
+  scanner:
+    image: sonarsource/sonar-scanner-cli
+    profiles: ["scan"]
+    working_dir: /app
+    environment:
+      SONAR_HOST_URL: http://sonarqube:9000
+      SONAR_TOKEN: ${SONAR_TOKEN:-}
+    volumes:
+      - .:/app
+
+volumes:
+  mysql_data:
+  sonar_data:
