@@ -4,9 +4,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Pawthy | Health Observations</title>
-    <link rel="stylesheet" href="css/vet.css">
+    <link rel="stylesheet" href="css/vet.css?v=sprint4-header-actions1">
     <link rel="icon" type="image/png" href="assets/pawthy-logo.png">
-    <script src="js/vet.js" defer></script>
+    <script src="js/vet.js?v=sprint4-header-actions1" defer></script>
 </head>
 
 <body class="vet-page">
@@ -83,7 +83,7 @@
             </div>
 
             <p id="observationsMessage" role="status">
-                Health observation service is not connected yet.
+                Loading health observations...
             </p>
 
             <div class="table-wrapper">
@@ -93,7 +93,6 @@
                         <tr>
                             <th>Observation Date</th>
                             <th>Pet Name</th>
-                            <th>Owner ID</th>
                             <th>Symptoms</th>
                             <th>Notes</th>
                             <th>Details</th>
@@ -117,8 +116,8 @@
                 <label>Pet Name</label>
                 <p id="detailPetName">—</p>
 
-                <label>Owner ID</label>
-                <p id="detailOwnerId">—</p>
+                <label hidden>Owner ID</label>
+                <p id="detailOwnerId" hidden>—</p>
 
                 <label>Observation Date and Time</label>
                 <p id="detailObservationDate">—</p>

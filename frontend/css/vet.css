@@ -1747,3 +1747,1356 @@ html[data-theme="dark"] button {
     padding: 6px 2px;
     margin-top: 4px;
 }
+
+/* Sprint 4 - Veterinarian table readability */
+.owners-table th,
+.owners-table td {
+    padding: 12px 14px;
+    vertical-align: middle;
+    line-height: 1.5;
+}
+
+.owners-table th {
+    white-space: normal;
+}
+
+.table-wrapper {
+    max-width: 100%;
+}
+
+@media (max-width: 768px) {
+    .owners-table th,
+    .owners-table td {
+        padding: 10px 12px;
+    }
+}
+
+/* Prevent narrow table columns */
+.owners-table { min-width: 800px; }
+.owners-table td { overflow-wrap: break-word; }
+
+
+/* Sprint 4 - Compact monthly calendar */
+
+.pawthy-calendar-layout {
+    display: grid;
+    grid-template-columns: 280px minmax(0, 1fr);
+    align-items: start;
+    gap: 20px;
+}
+
+.pawthy-calendar-layout > * {
+    min-width: 0;
+}
+
+.pawthy-mini-calendar {
+    padding: 14px;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    background: var(--background);
+    color: var(--text);
+}
+
+.mini-calendar-heading {
+    display: grid;
+    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+    gap: 8px;
+    margin-bottom: 14px;
+}
+
+.mini-calendar-heading select {
+    min-width: 0;
+    margin: 0;
+    padding: 8px;
+    font-size: 13px;
+    background: var(--background);
+    color: var(--text);
+}
+
+.mini-calendar-grid {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 3px;
+    text-align: center;
+}
+
+.mini-calendar-weekday {
+    font-size: 10px;
+    color: var(--muted);
+    padding: 5px 0;
+}
+
+.pawthy-mini-calendar .mini-calendar-grid button {
+    width: 100%;
+    min-width: 0;
+    margin: 0;
+    padding: 8px 0;
+    font-size: 12px;
+    border-radius: 7px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--text);
+}
+
+.pawthy-mini-calendar .mini-calendar-grid button.today {
+    border-color: var(--secondary);
+}
+
+.pawthy-mini-calendar .mini-calendar-grid button:hover {
+    border-color: var(--secondary);
+}
+
+.pawthy-mini-calendar .mini-calendar-grid button.selected {
+    background: #095C46;
+    color: #FFFFFF;
+}
+
+@media (max-width: 1000px) {
+    .pawthy-calendar-layout {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .pawthy-mini-calendar {
+        width: 100%;
+        max-width: 340px;
+    }
+}
+
+/* Sprint 4 - Appointment daily schedule */
+
+.appointment-day-schedule {
+    min-width: 0;
+    padding: 20px;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    background: var(--background);
+    color: var(--text);
+}
+
+.appointment-day-schedule h2 {
+    font-size: 18px;
+    margin: 0 0 18px;
+}
+
+.appointment-interval,
+.appointment-event {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+    padding: 14px 16px;
+    margin-bottom: 8px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+}
+
+.appointment-interval[data-status="AVAILABLE"] {
+    background: rgba(131, 166, 136, 0.16);
+    border-left: 4px solid #83A688;
+}
+
+.appointment-interval[data-status="BUSY"] {
+    background: rgba(217, 119, 6, 0.12);
+    border-left: 4px solid #D97706;
+}
+
+.appointment-interval[data-status="BLOCKED"] {
+    background: rgba(185, 28, 28, 0.10);
+    border-left: 4px solid #B91C1C;
+}
+
+.appointment-event {
+    border-left: 4px solid #095C46;
+}
+
+.appointment-interval span {
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.pawthy-calendar-layout {
+    margin-bottom: 24px;
+}
+
+.pawthy-mini-calendar {
+    box-sizing: border-box;
+}
+
+.pawthy-mini-calendar > button {
+    margin-top: 12px;
+    width: 100%;
+}
+
+/* Sprint 4 - Form date picker */
+
+.quick-date-wrapper {
+    position: relative;
+    margin: 6px 0 12px;
+}
+
+.quick-date-trigger {
+    width: auto;
+    padding: 8px 14px;
+    font-size: 13px;
+}
+
+.quick-date-panel {
+    width: 100%;
+    max-width: 320px;
+    box-sizing: border-box;
+    margin-top: 8px;
+}
+
+.quick-date-panel[hidden] {
+    display: none !important;
+}
+
+.quick-date-panel button:disabled {
+    opacity: 0.3;
+    cursor: not-allowed;
+}
+
+
+/* Sprint 4 - Pet overview layout */
+
+.pet-overview-layout {
+    display: grid;
+    grid-template-columns: 220px minmax(0, 1fr);
+    gap: 24px;
+    align-items: start;
+}
+
+.pet-context-navigation {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 16px;
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    background: var(--white);
+}
+
+.pet-context-navigation button,
+.pet-overview-active {
+    width: 100%;
+    padding: 13px 14px;
+    text-align: left;
+    border-radius: 10px;
+    font-size: 14px;
+    white-space: normal;
+}
+
+.pet-overview-active {
+    background: var(--mint);
+    color: #095C46;
+    font-weight: 700;
+}
+
+.pet-overview-card {
+    min-width: 0;
+    padding: 28px;
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    background: var(--white);
+    color: var(--text);
+}
+
+.pet-overview-card h2 {
+    font-size: 26px;
+    color: var(--text);
+    margin-bottom: 6px;
+}
+
+.pet-overview-subtitle {
+    color: var(--muted);
+    margin-bottom: 24px;
+}
+
+.pet-overview-details {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px;
+    margin: 0 0 24px;
+}
+
+.pet-overview-details > div {
+    padding: 14px;
+    border-radius: 10px;
+    background: var(--background);
+    overflow-wrap: anywhere;
+}
+
+.pet-overview-details dt {
+    font-size: 12px;
+    color: var(--muted);
+    margin-bottom: 6px;
+}
+
+.pet-overview-details dd {
+    margin: 0;
+    font-weight: 600;
+    color: var(--text);
+}
+
+.pet-overview-edit {
+    width: auto;
+    min-width: 140px;
+}
+
+@media (max-width: 1100px) {
+    .pet-overview-layout {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 480px) {
+    .pet-overview-card {
+        padding: 18px;
+    }
+
+    .pet-overview-details {
+        grid-template-columns: 1fr;
+        gap: 12px;
+    }
+
+    .pet-overview-edit {
+        width: 100%;
+    }
+}
+
+
+/* Sprint 4 - Shared pet workspace */
+
+.pet-overview-layout {
+    grid-template-columns: 240px minmax(0, 1fr);
+    gap: 16px;
+}
+
+.pet-overview-card {
+    padding: 18px;
+}
+
+.pet-overview-card .pet-overview-details {
+    grid-template-columns: 1fr;
+    gap: 0;
+    margin-bottom: 16px;
+}
+
+.pet-overview-card .pet-overview-details > div {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    padding: 8px 0;
+    background: transparent;
+    border-bottom: 1px solid var(--border);
+    border-radius: 0;
+}
+
+.pet-overview-details dt {
+    margin: 0;
+}
+
+.pet-overview-card .pet-context-navigation {
+    margin-top: 18px;
+    padding: 14px 0 0;
+    border: 0;
+    border-top: 1px solid var(--border);
+    border-radius: 0;
+    gap: 4px;
+}
+
+.pet-overview-card .pet-context-navigation button {
+    background: transparent;
+    color: var(--text);
+    box-shadow: none;
+}
+
+.pet-overview-card .pet-context-navigation button:hover {
+    background: var(--mint);
+    color: #095C46;
+}
+
+.pet-workspace-content {
+    min-width: 0;
+    padding: 24px;
+    background: var(--white);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+}
+
+.pet-workspace-content h2 {
+    margin-bottom: 16px;
+}
+
+@media (max-width: 1100px) {
+    .pet-overview-layout {
+        grid-template-columns: 1fr;
+    }
+}
+
+
+/* Sprint 4 - Figma sidebar */
+
+.sidebar {
+    background: #064B39;
+    color: #FFFFFF;
+    border-right: none;
+    padding: 28px 16px;
+}
+
+.sidebar-brand {
+    margin-bottom: 32px;
+}
+
+.sidebar-brand h1 {
+    color: #CBE5D3;
+    font-size: 28px;
+}
+
+.sidebar-brand p {
+    color: #E1EEE5;
+}
+
+.sidebar-brand > .vet-brand-logo {
+    filter: brightness(0) invert(1);
+}
+
+.sidebar-nav {
+    gap: 5px;
+}
+
+.sidebar-nav a,
+.sidebar-nav > button,
+.sidebar .logout-button {
+    background: transparent;
+    color: #FFFFFF;
+    padding: 11px 14px;
+    border-radius: 8px;
+    font-size: 14px;
+    text-align: left;
+    box-shadow: none;
+}
+
+.sidebar-nav a.active,
+.sidebar-nav > button.active {
+    background: #CBE5D3;
+    color: #064B39;
+    font-weight: 700;
+}
+
+.sidebar-nav a:hover:not(.active),
+.sidebar-nav > button:hover:not(.active),
+.sidebar .logout-button:hover:not(:disabled) {
+    background: #246A55;
+    color: #FFFFFF;
+}
+
+html[data-theme="dark"] .sidebar {
+    background: #102E25;
+}
+
+html[data-theme="dark"] .sidebar-nav a.active,
+html[data-theme="dark"] .sidebar-nav > button.active {
+    background: #304D40;
+    color: #E8F0EA;
+}
+
+.sidebar :focus-visible {
+    outline: 2px solid #CBE5D3;
+    outline-offset: 2px;
+}
+
+@media (max-width: 768px) {
+    .sidebar {
+        padding: 12px 16px;
+    }
+
+    .sidebar-brand {
+        margin-bottom: 10px;
+    }
+
+    .sidebar .mobile-menu-toggle {
+        background: #246A55;
+        color: #FFFFFF;
+    }
+}
+
+
+/* Sprint 4 - Shared module workspace */
+
+.pet-breadcrumb {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+    margin-bottom: 20px;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--text);
+}
+
+.pet-breadcrumb a {
+    color: var(--text);
+    text-decoration: none;
+}
+
+.pet-breadcrumb a:hover {
+    text-decoration: underline;
+}
+
+.pet-module-content {
+    min-width: 0;
+}
+
+.pet-module-content .page-header {
+    margin-bottom: 16px;
+}
+
+.pet-module-content .owners-panel {
+    padding: 18px;
+}
+
+.pet-context-navigation a {
+    display: block;
+    padding: 10px 12px;
+    border-radius: 8px;
+    text-decoration: none;
+    font-size: 14px;
+    color: var(--text);
+}
+
+.pet-context-navigation a:hover {
+    background: var(--mint);
+}
+
+.pet-workspace-edit-link {
+    display: inline-block;
+    background: #095C46;
+    color: #FFFFFF;
+    padding: 10px 16px;
+    border-radius: 8px;
+    text-decoration: none;
+    font-weight: 600;
+}
+
+html[data-theme="dark"] .pet-overview-active {
+    color: #E8F0EA;
+    background: #405F50;
+}
+
+html[data-theme="dark"] .pet-overview-edit {
+    background: #BFE0CD;
+    color: #064536;
+}
+
+.sidebar .sidebar-brand h1,
+.sidebar .sidebar-brand p {
+    color: #D5EBDD;
+}
+
+.sidebar .sidebar-brand > .vet-brand-logo {
+    filter: brightness(0) invert(1);
+}
+
+
+/* Sprint 4 - DESIGN-04B Pet Reminders */
+
+.reminder-summary[hidden],
+.pet-reminder-header,
+.pet-reminder-panel .reminder-filters,
+.pet-reminder-panel .readonly-notice {
+    display: none !important;
+}
+
+.pet-reminder-panel {
+    padding: 20px;
+    min-height: 420px;
+}
+
+.pet-reminder-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    border-bottom: 1px solid var(--border);
+    margin: 16px 0;
+}
+
+.pet-reminder-tabs button {
+    background: transparent;
+    color: var(--text);
+    border-radius: 6px 6px 0 0;
+    padding: 10px 20px;
+    width: auto;
+}
+
+.pet-reminder-tabs button[aria-pressed="true"] {
+    background: var(--mint);
+    color: var(--text);
+}
+
+.pet-reminder-panel .owners-table {
+    min-width: 0;
+    width: 100%;
+}
+
+.pet-reminder-panel th[hidden] {
+    display: none;
+}
+
+.pet-reminder-panel td,
+.pet-reminder-panel th {
+    padding: 12px 8px;
+}
+
+.pet-reminder-panel td button {
+    background: #729D79;
+    color: #FFFFFF;
+    padding: 8px 12px;
+    white-space: nowrap;
+}
+
+.pet-reminder-status {
+    display: inline-block;
+    padding: 5px 10px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.pet-reminder-status[data-status="OVERDUE"] {
+    background: #F1C1B5;
+    color: #81291D;
+}
+
+.pet-reminder-status[data-status="DUE_TODAY"] {
+    background: #FBE1B4;
+    color: #79500B;
+}
+
+.pet-reminder-status[data-status="UPCOMING"],
+.pet-reminder-status[data-status="COMPLETED"] {
+    background: #D1E8D7;
+    color: #14523D;
+}
+
+.pet-reminder-status[data-status="DISCONTINUED"] {
+    background: #DFE3DF;
+    color: #39463E;
+}
+
+.pet-reminder-note {
+    margin-top: 20px;
+    color: var(--text);
+    font-size: 14px;
+}
+
+@media (max-width: 768px) {
+    .pet-reminder-panel .owners-table {
+        min-width: 420px;
+    }
+}
+
+
+/* Sprint 4 - DESIGN-04A Vaccinations */
+
+.pet-vaccination-header {
+    display: none !important;
+}
+
+.pet-vaccination-panel {
+    min-height: 420px;
+    padding: 20px;
+}
+
+.pet-vaccination-title {
+    color: var(--primary);
+    font-size: 24px;
+    margin: 0 0 18px;
+}
+
+.pet-vaccination-panel .owners-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 16px;
+}
+
+.pet-vaccination-panel #vaccinationSearch {
+    flex: 1;
+    min-width: 150px;
+}
+
+.pet-vaccination-panel #createVaccinationButton {
+    width: auto;
+    background: #095C46;
+    color: #FFFFFF;
+}
+
+.pet-vaccination-panel .owners-table {
+    width: 100%;
+    min-width: 0;
+}
+
+.pet-vaccination-panel th[hidden] {
+    display: none !important;
+}
+
+.pet-vaccination-panel td,
+.pet-vaccination-panel th {
+    padding: 12px 8px;
+}
+
+.pet-vaccination-panel td button {
+    background: #729D79;
+    color: #FFFFFF;
+    padding: 8px 12px;
+    white-space: nowrap;
+}
+
+html[data-theme="dark"] .pet-vaccination-title {
+    color: var(--text);
+}
+
+@media (max-width: 768px) {
+    .pet-vaccination-panel .owners-table {
+        min-width: 420px;
+    }
+}
+
+
+/* Sprint 4 - DESIGN-03A Clinical Records */
+
+.pet-clinical-header {
+    display: none !important;
+}
+
+.pet-clinical-panel {
+    min-height: 420px;
+    padding: 20px;
+}
+
+.pet-clinical-title {
+    color: var(--primary);
+    font-size: 24px;
+    margin: 0 0 18px;
+}
+
+.pet-clinical-panel .owners-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 16px;
+}
+
+.pet-clinical-panel #clinicalSearch {
+    flex: 1;
+    min-width: 150px;
+}
+
+.pet-clinical-panel #createClinicalButton {
+    width: auto;
+    background: #095C46;
+    color: #FFFFFF;
+}
+
+.pet-clinical-panel .owners-table {
+    width: 100%;
+    min-width: 0;
+}
+
+.pet-clinical-panel th[hidden] {
+    display: none !important;
+}
+
+.pet-clinical-panel td,
+.pet-clinical-panel th {
+    padding: 12px 8px;
+    overflow-wrap: anywhere;
+}
+
+.pet-clinical-panel td button {
+    background: #729D79;
+    color: #FFFFFF;
+    padding: 8px 12px;
+    white-space: nowrap;
+}
+
+html[data-theme="dark"] .pet-clinical-title {
+    color: var(--text);
+}
+
+@media (max-width: 768px) {
+    .pet-clinical-panel .owners-table {
+        min-width: 420px;
+    }
+}
+
+/* Sprint 4 - Clinical record detail layout */
+#clinicalDetailsModal {
+    width: min(760px, 92vw);
+    max-width: 92vw;
+    max-height: 85vh;
+    overflow-y: auto;
+    box-sizing: border-box;
+}
+
+#clinicalDetailsModal .observation-details {
+    display: grid;
+    grid-template-columns: minmax(110px, 1fr) minmax(0, 2fr);
+    gap: 10px 16px;
+    align-items: start;
+}
+
+#clinicalDetailsModal .observation-details label,
+#clinicalDetailsModal .observation-details p {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+#clinicalDetailsModal [hidden] {
+    display: none !important;
+}
+
+#clinicalDetailsModal .modal-actions {
+    position: sticky;
+    bottom: 0;
+    background: var(--white);
+    padding: 12px 0;
+    margin-top: 16px;
+    display: flex;
+    gap: 12px;
+    justify-content: flex-end;
+}
+
+@media (max-width: 600px) {
+    #clinicalDetailsModal .observation-details {
+        grid-template-columns: 1fr;
+        gap: 6px;
+    }
+}
+
+#clinicalDetailsModal .modal-actions button {
+    flex: 1;
+    width: auto;
+    min-width: 0;
+    white-space: nowrap;
+    padding: 12px 16px;
+}
+
+/* Sprint 4 - Health Observations layout */
+
+.pet-observation-header {
+    display: none !important;
+}
+
+.pet-observation-panel {
+    padding: 20px;
+    min-height: 420px;
+}
+
+.pet-observation-title {
+    color: var(--text);
+    font-size: 24px;
+    margin: 0 0 18px;
+}
+
+.pet-observation-panel [hidden] {
+    display: none !important;
+}
+
+.pet-observation-panel .observation-filters {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
+    align-items: end;
+    gap: 14px;
+    margin: 20px 0;
+}
+
+.pet-observation-panel .filter-group {
+    min-width: 0;
+}
+
+.pet-observation-panel .owners-table {
+    width: 100%;
+    min-width: 0;
+}
+
+.pet-observation-panel th,
+.pet-observation-panel td {
+    padding: 12px 8px;
+    overflow-wrap: anywhere;
+}
+
+.pet-observation-panel td button {
+    background: #729D79;
+    color: #FFFFFF;
+    white-space: nowrap;
+}
+
+.pet-observation-panel .readonly-notice {
+    font-size: 13px;
+    padding: 12px;
+}
+
+@media (max-width: 768px) {
+    .pet-observation-panel .observation-filters {
+        grid-template-columns: 1fr;
+    }
+
+    .pet-observation-panel .owners-table {
+        min-width: 420px;
+    }
+}
+
+
+/* Sprint 4 - Observation detail layout */
+
+#observationDetailsModal {
+    width: min(700px, 92vw);
+    max-height: 85vh;
+    overflow-y: auto;
+    box-sizing: border-box;
+}
+
+#observationDetailsModal .observation-details {
+    display: grid;
+    grid-template-columns: 1fr 2fr;
+    align-items: center;
+    gap: 12px;
+}
+
+#observationDetailsModal .observation-details p {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+#observationDetailsModal [hidden] {
+    display: none !important;
+}
+
+#closeObservationDetails {
+    width: 100%;
+    margin-top: 20px;
+}
+
+@media (max-width: 600px) {
+    #observationDetailsModal .observation-details {
+        grid-template-columns: 1fr;
+        gap: 8px;
+    }
+}
+
+/* Sprint 4 - Shared workspace contrast */
+
+.pet-context-navigation a.pet-overview-active {
+    background: #DDECE2;
+    color: #064B39;
+    font-weight: 700;
+}
+
+html[data-theme="dark"] .pet-context-navigation a {
+    color: #E8F0EA;
+}
+
+html[data-theme="dark"] .pet-context-navigation a.pet-overview-active {
+    background: #405F50;
+    color: #FFFFFF;
+}
+
+.pet-overview-edit,
+.pet-workspace-edit-link {
+    background: #095C46;
+    color: #FFFFFF;
+    text-align: center;
+}
+
+html[data-theme="dark"] .pet-overview-edit,
+html[data-theme="dark"] .pet-workspace-edit-link {
+    background: #BFE0CD;
+    color: #064536;
+}
+
+.sidebar .sidebar-brand h1,
+.sidebar .sidebar-brand p {
+    color: #FFFFFF;
+}
+
+.sidebar .sidebar-brand .vet-brand-logo {
+    filter: brightness(0) invert(1);
+}
+
+.pet-context-navigation a:focus-visible,
+.pet-workspace-edit-link:focus-visible,
+.pet-overview-edit:focus-visible {
+    outline: 2px solid #729D79;
+    outline-offset: 3px;
+}
+
+/* Sprint 4 - Clinic reminder improvements */
+
+.reminder-filters {
+    align-items: end;
+}
+
+.reminder-filters input,
+.reminder-filters select {
+    box-sizing: border-box;
+    width: 100%;
+    height: 44px;
+    min-height: 44px;
+}
+
+.pet-reminder-status[data-status="UPCOMING"] {
+    background: #DCE8F5;
+    color: #244D75;
+}
+
+.pet-reminder-status[data-status="COMPLETED"] {
+    background: #D1E8D7;
+    color: #14523D;
+}
+
+#reminderDetailsModal {
+    width: min(700px, 92vw);
+    max-height: 85vh;
+    overflow-y: auto;
+}
+
+#reminderDetailsModal [hidden] {
+    display: none !important;
+}
+
+#reminderDetailsModal .modal-actions button {
+    flex: 1;
+    min-width: 0;
+    width: auto;
+}
+
+@media (max-width: 1000px) {
+    .reminder-summary {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 600px) {
+    .reminder-summary,
+    .reminder-filters {
+        grid-template-columns: 1fr;
+    }
+}
+
+/* Sprint 4 - Disabled reminder action */
+
+#recordReminderVaccination:disabled {
+    background: #9CA3AF !important;
+    color: #FFFFFF !important;
+    opacity: 0.6;
+    cursor: not-allowed;
+    pointer-events: none;
+}
+
+/* Sprint 4 - Appointment filter layout */
+
+.appointment-filters {
+    display: grid;
+    grid-template-columns:
+        minmax(140px, 1.2fr)
+        minmax(130px, 1fr)
+        minmax(130px, 1fr)
+        auto;
+    align-items: start;
+    gap: 16px;
+}
+
+.appointment-filters select,
+.appointment-filters input {
+    box-sizing: border-box;
+    height: 44px;
+    min-height: 44px;
+    width: 100%;
+}
+
+#filterAppointments {
+    margin-top: 25px;
+    min-height: 44px;
+    white-space: nowrap;
+}
+
+.appointment-filters .quick-date-wrapper {
+    margin-bottom: 0;
+}
+
+#createAppointmentButton,
+#filterAppointments,
+.appointment-filters .quick-date-trigger,
+.pawthy-mini-calendar > button,
+#appointmentsTableBody button {
+    background: #095C46;
+    color: #FFFFFF;
+}
+
+.appointment-day-schedule {
+    min-height: 240px;
+    box-sizing: border-box;
+}
+
+@media (max-width: 1000px) {
+    .appointment-filters {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 600px) {
+    .appointment-filters {
+        grid-template-columns: 1fr;
+    }
+
+    #filterAppointments {
+        margin-top: 0;
+        width: 100%;
+    }
+}
+
+/* Sprint 4 - Shared theme consistency */
+
+html[data-theme="dark"] .owners-table th {
+    background: #304D40;
+    color: #E8F0EA;
+}
+
+html[data-theme="dark"] .owners-table td {
+    color: #E8F0EA;
+    border-color: #405348;
+}
+
+html[data-theme="dark"] .owners-table td button:not(:disabled),
+html[data-theme="dark"] .owners-toolbar button:not(:disabled),
+html[data-theme="dark"] .quick-date-trigger:not(:disabled) {
+    background: #BFE0CD;
+    color: #064536;
+}
+
+.sidebar .sidebar-brand h1,
+.sidebar .sidebar-brand p {
+    color: #FFFFFF;
+}
+
+.sidebar .sidebar-nav .active {
+    background: #CBE5D3;
+    color: #064B39;
+}
+
+.table-wrapper {
+    max-width: 100%;
+    overflow-x: auto;
+}
+
+.owner-modal [hidden] {
+    display: none !important;
+}
+
+html[data-theme="dark"] .owner-modal {
+    background: var(--white);
+    color: var(--text);
+}
+
+/* Sprint 4 - Header theme toggle */
+
+#theme-toggle.vet-theme-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 42px;
+    height: 42px;
+    min-width: 42px;
+    padding: 0;
+    margin: 0;
+    border: 1px solid var(--border);
+    border-radius: 50%;
+    background: var(--white);
+    color: var(--text);
+    font-size: 0;
+    cursor: pointer;
+    box-shadow: none;
+}
+
+#theme-toggle.vet-theme-toggle::before {
+    content: "☾";
+    font-size: 24px;
+    line-height: 1;
+}
+
+html[data-theme="dark"] #theme-toggle.vet-theme-toggle::before {
+    content: "☀";
+}
+
+#theme-toggle.vet-theme-toggle:hover {
+    background: var(--mint);
+}
+
+#theme-toggle.vet-theme-toggle:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 3px;
+}
+
+.user-profile #theme-toggle {
+    margin-right: 12px;
+}
+
+#theme-toggle.vet-theme-toggle:not(.user-profile *) {
+    position: fixed;
+    top: 16px;
+    right: 20px;
+    z-index: 20;
+}
+
+@media (max-width: 600px) {
+    #theme-toggle.vet-theme-toggle:not(.user-profile *) {
+        top: 8px;
+        right: 8px;
+    }
+}
+
+
+/* Sprint 4 - Consistent action spacing */
+
+.vet-page .owners-table td > button {
+    margin: 4px;
+    min-height: 36px;
+    white-space: nowrap;
+}
+
+.vet-page .owner-modal .modal-actions {
+    gap: 12px;
+}
+
+.vet-page .sidebar .sidebar-brand h1,
+.vet-page .sidebar .sidebar-brand p {
+    color: #FFFFFF !important;
+    opacity: 1;
+}
+
+.vet-page .sidebar .sidebar-brand .vet-brand-logo {
+    filter: brightness(0) invert(1);
+    opacity: 1;
+}
+
+/* Sprint 4 - Shared pet back navigation */
+
+.pet-workspace-back {
+    display: inline-flex;
+    align-items: center;
+    width: fit-content;
+    margin: 0 0 16px;
+    color: var(--primary);
+    font-size: 14px;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.pet-workspace-back:hover {
+    text-decoration: underline;
+}
+
+.pet-workspace-back:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 4px;
+}
+
+/* Sprint 4 - Password visibility */
+
+#loginForm .vet-password-toggle {
+    width: auto;
+    align-self: flex-end;
+    background: transparent;
+    color: #28664D;
+    border: 0;
+    padding: 6px 0;
+    margin: 0 0 12px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+#loginForm .vet-password-toggle:hover {
+    text-decoration: underline;
+}
+
+#loginForm .vet-password-toggle:focus-visible {
+    outline: 2px solid #28664D;
+    outline-offset: 3px;
+}
+
+
+/* Sprint 4 - Header action buttons */
+
+.vet-header-actions {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 16px;
+}
+
+#theme-toggle.vet-theme-toggle,
+.vet-header-actions .vet-dashboard-link {
+    position: static !important;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: auto;
+    min-width: 0;
+    height: 40px;
+    padding: 0 14px;
+    margin: 0;
+    border: 0;
+    border-radius: 9px;
+    background: #CBE5D3;
+    color: #095C46;
+    font-size: 14px;
+    font-weight: 600;
+    text-decoration: none;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+#theme-toggle.vet-theme-toggle::before,
+html[data-theme="dark"] #theme-toggle.vet-theme-toggle::before {
+    content: none;
+}
+
+html[data-theme="dark"] #theme-toggle.vet-theme-toggle,
+html[data-theme="dark"] .vet-dashboard-link {
+    background: #304D40;
+    color: #E8F0EA;
+}
+
+.vet-header-actions .vet-dashboard-link:hover {
+    background: #BFE0CD;
+    color: #095C46;
+}
+
+.user-profile .vet-header-actions {
+    margin-bottom: 0;
+}
+
+@media (max-width: 600px) {
+    .vet-header-actions {
+        gap: 6px;
+    }
+
+    #theme-toggle.vet-theme-toggle,
+    .vet-header-actions .vet-dashboard-link {
+        font-size: 13px;
+        padding: 0 10px;
+    }
+
+    .user-profile {
+        flex-wrap: wrap;
+    }
+}

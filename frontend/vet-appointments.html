@@ -4,9 +4,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Pawthy | Appointments</title>
-    <link rel="stylesheet" href="css/vet.css">
+    <link rel="stylesheet" href="css/vet.css?v=sprint4-header-actions1">
     <link rel="icon" type="image/png" href="assets/pawthy-logo.png">
-    <script src="js/vet.js" defer></script>
+    <script src="js/vet.js?v=sprint4-header-actions1" defer></script>
 </head>
 
 <body class="vet-page">
@@ -53,7 +53,7 @@
                 </button>
             </div>
 
-            <div class="observation-filters">
+            <div class="observation-filters appointment-filters">
 
                 <div class="filter-group">
                     <label for="appointmentStatusFilter">Status</label>
@@ -81,7 +81,7 @@
             </div>
 
             <p id="appointmentsMessage" role="status">
-                Appointments will be displayed after backend integration.
+                Loading appointments...
             </p>
 
             <div class="table-wrapper">
@@ -89,7 +89,6 @@
                 <table class="owners-table">
                     <thead>
                         <tr>
-                            <th>Appointment ID</th>
                             <th>Pet Owner</th>
                             <th>Pets</th>
                             <th>Date</th>
@@ -184,8 +183,8 @@
 
         <div class="observation-details">
 
-            <label>Appointment ID</label>
-            <p id="appointmentDetailId">—</p>
+            <label hidden>Appointment ID</label>
+            <p hidden id="appointmentDetailId">—</p>
 
             <label>Pet Owner</label>
             <p id="appointmentDetailOwner">—</p>
