@@ -14,6 +14,101 @@ const alertBox = document.getElementById("dash-alert");
 let pets = [];
 let selectedPet = null;
 let editingObservationId = null;
+const ownerId = sessionStorage.getItem("pawthy_owner_id");
+
+const draftKey = ownerId
+  ? `pawthy_health_draft_${ownerId}`
+  : null;
+
+function saveObservationDraft() {
+  if (!draftKey || !selectedPet) return;
+
+  const symptoms = Array.from(
+    document.querySelectorAll(".symptom-checkbox:checked")
+  ).map((cb) => ({
+    code: cb.value,
+    description:
+      document.querySelector(
+        `.other-desc-input[data-for-code="${CSS.escape(cb.value)}"]`
+      )?.value || "",
+  }));
+
+  const draft = {
+    petId: selectedPet.id,
+    editingObservationId: editingObservationId,
+    observedAt: document.getElementById("observed_at").value,
+    normalNoConcerns: document.getElementById("normal_no_concerns").checked,
+    notes: document.getElementById("obs_notes").value,
+    symptoms: symptoms,
+  };
+
+  sessionStorage.setItem(draftKey, JSON.stringify(draft));
+}
+
+function clearObservationDraft() {
+  if (draftKey) {
+    sessionStorage.removeItem(draftKey);
+  }
+}
+async function restoreObservationDraft() {
+  if (!draftKey) return;
+
+  const rawDraft = sessionStorage.getItem(draftKey);
+  if (!rawDraft) return;
+
+  try {
+    const draft = JSON.parse(rawDraft);
+
+    const pet = pets.find(
+      (p) => String(p.id) === String(draft.petId)
+    );
+
+    if (!pet) return;
+
+    selectedPet = pet;
+    renderPetPills();
+
+    populateObservationForEdit({
+      id: draft.editingObservationId,
+      observed_at: draft.observedAt,
+      normal_no_concerns: draft.normalNoConcerns,
+      notes: draft.notes,
+      observations: draft.symptoms.map((symptom) => ({
+        symptom_code: symptom.code,
+        custom_description: symptom.description,
+      })),
+    });
+
+    if (!draft.editingObservationId) {
+      editingObservationId = null;
+
+      document.getElementById("obs-submit-btn").textContent =
+        "Save Entry";
+
+      document.getElementById("obs-cancel-edit-btn")
+        .classList.add("hidden");
+
+      document.getElementById("obs-form-title").textContent =
+        "Log Daily Health Observation";
+    }
+
+    document.getElementById("observed_at").value =
+      draft.observedAt;
+
+    await loadAllSelectedPetData();
+    await loadAllSelectedPetData();
+
+document.querySelector('[data-tab="tab-journal"]')?.click();
+
+showAlert(
+  "Your unsaved health entry has been restored.",
+  "success"
+);
+
+  } catch (err) {
+    console.error("Could not restore draft.", err);
+  }
+}
 
 function escapeHtml(value) {
   if (value === null || value === undefined) return "";
@@ -197,12 +292,28 @@ function renderPetPills() {
     .join("");
 
   pillsContainer.querySelectorAll(".pet-pill").forEach((btn) => {
-    btn.addEventListener("click", async () => {
-      selectedPet = pets.find((p) => String(p.id) === btn.dataset.petId);
-      resetObservationForm();
-      renderPetPills();
-      await loadAllSelectedPetData();
-    });
+  btn.addEventListener("click", async () => {
+  if (String(selectedPet?.id) === btn.dataset.petId) return;
+
+  if (draftKey && sessionStorage.getItem(draftKey)) {
+    const confirmed = window.confirm(
+      "You have an unsaved health entry. " +
+      "Switching pets will discard this draft. Continue?"
+    );
+
+    if (!confirmed) return;
+
+    clearObservationDraft();
+  }
+
+  selectedPet = pets.find(
+    (p) => String(p.id) === btn.dataset.petId
+  );
+
+  resetObservationForm();
+  renderPetPills();
+  await loadAllSelectedPetData();
+});
   });
 }
 
@@ -361,6 +472,10 @@ document.getElementById("normal_no_concerns").addEventListener("change", (e) => 
     }
   });
 });
+const observationForm = document.getElementById("observation-form");
+
+observationForm.addEventListener("input", saveObservationDraft);
+observationForm.addEventListener("change", saveObservationDraft);
 
 function setDefaultObservedAt() {
   const now = new Date();
@@ -394,6 +509,7 @@ const cancelEditBtn = document.getElementById("obs-cancel-edit-btn");
 if (cancelEditBtn) {
   cancelEditBtn.addEventListener("click", () => {
     clearAlert();
+    clearObservationDraft();
     resetObservationForm();
   });
 }
@@ -433,6 +549,7 @@ function populateObservationForEdit(obs) {
       }
     });
   }
+  saveObservationDraft();
 
   document.getElementById("observation-form").scrollIntoView({ behavior: "smooth" });
 }
@@ -503,6 +620,7 @@ await apiFetch(endpoint, {
   method: isEditing ? "PATCH" : "POST",
   body: payload,
 });
+clearObservationDraft();
     showAlert(
   isEditing
     ? "Daily health entry updated."
@@ -720,3 +838,4 @@ for (const formId of ["personal-details-form", "photo-upload-form"]) {
 }
 setDefaultObservedAt();
 await Promise.all([loadSymptoms(), loadPets()]);
+await restoreObservationDraft();

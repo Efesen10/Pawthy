@@ -11,6 +11,7 @@ export function clearSession() {
   sessionStorage.removeItem("pawthy_token");
   sessionStorage.removeItem("pawthy_role");
   sessionStorage.removeItem("pawthy_user");
+  sessionStorage.removeItem("pawthy_owner_id");
 }
 
 export async function loginOwner(ownerId, password) {
@@ -19,7 +20,11 @@ export async function loginOwner(ownerId, password) {
     auth: false,
     body: { owner_id: ownerId.trim(), password },
   });
+
   saveSession(data);
+
+  sessionStorage.setItem("pawthy_owner_id", ownerId.trim());
+
   return data;
 }
 

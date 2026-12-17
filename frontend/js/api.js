@@ -46,6 +46,7 @@ if (response.status === 401 && auth) {
     sessionStorage.removeItem("pawthy_token");
     sessionStorage.removeItem("pawthy_role");
     sessionStorage.removeItem("pawthy_user");
+    sessionStorage.removeItem("pawthy_owner_id");
 
    if (hadToken) {
     const message = data?.detail === "Token expired."
