@@ -1774,3 +1774,185 @@ html[data-theme="dark"] button {
 /* Prevent narrow table columns */
 .owners-table { min-width: 800px; }
 .owners-table td { overflow-wrap: break-word; }
+
+
+/* Sprint 4 - Compact monthly calendar */
+
+.pawthy-calendar-layout {
+    display: grid;
+    grid-template-columns: 280px minmax(0, 1fr);
+    align-items: start;
+    gap: 20px;
+}
+
+.pawthy-calendar-layout > * {
+    min-width: 0;
+}
+
+.pawthy-mini-calendar {
+    padding: 14px;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    background: var(--background);
+    color: var(--text);
+}
+
+.mini-calendar-heading {
+    display: grid;
+    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+    gap: 8px;
+    margin-bottom: 14px;
+}
+
+.mini-calendar-heading select {
+    min-width: 0;
+    margin: 0;
+    padding: 8px;
+    font-size: 13px;
+    background: var(--background);
+    color: var(--text);
+}
+
+.mini-calendar-grid {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 3px;
+    text-align: center;
+}
+
+.mini-calendar-weekday {
+    font-size: 10px;
+    color: var(--muted);
+    padding: 5px 0;
+}
+
+.pawthy-mini-calendar .mini-calendar-grid button {
+    width: 100%;
+    min-width: 0;
+    margin: 0;
+    padding: 8px 0;
+    font-size: 12px;
+    border-radius: 7px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--text);
+}
+
+.pawthy-mini-calendar .mini-calendar-grid button.today {
+    border-color: var(--secondary);
+}
+
+.pawthy-mini-calendar .mini-calendar-grid button:hover {
+    border-color: var(--secondary);
+}
+
+.pawthy-mini-calendar .mini-calendar-grid button.selected {
+    background: #095C46;
+    color: #FFFFFF;
+}
+
+@media (max-width: 1000px) {
+    .pawthy-calendar-layout {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .pawthy-mini-calendar {
+        width: 100%;
+        max-width: 340px;
+    }
+}
+
+/* Sprint 4 - Appointment daily schedule */
+
+.appointment-day-schedule {
+    min-width: 0;
+    padding: 20px;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    background: var(--background);
+    color: var(--text);
+}
+
+.appointment-day-schedule h2 {
+    font-size: 18px;
+    margin: 0 0 18px;
+}
+
+.appointment-interval,
+.appointment-event {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+    padding: 14px 16px;
+    margin-bottom: 8px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+}
+
+.appointment-interval[data-status="AVAILABLE"] {
+    background: rgba(131, 166, 136, 0.16);
+    border-left: 4px solid #83A688;
+}
+
+.appointment-interval[data-status="BUSY"] {
+    background: rgba(217, 119, 6, 0.12);
+    border-left: 4px solid #D97706;
+}
+
+.appointment-interval[data-status="BLOCKED"] {
+    background: rgba(185, 28, 28, 0.10);
+    border-left: 4px solid #B91C1C;
+}
+
+.appointment-event {
+    border-left: 4px solid #095C46;
+}
+
+.appointment-interval span {
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.pawthy-calendar-layout {
+    margin-bottom: 24px;
+}
+
+.pawthy-mini-calendar {
+    box-sizing: border-box;
+}
+
+.pawthy-mini-calendar > button {
+    margin-top: 12px;
+    width: 100%;
+}
+
+/* Sprint 4 - Form date picker */
+
+.quick-date-wrapper {
+    position: relative;
+    margin: 6px 0 12px;
+}
+
+.quick-date-trigger {
+    width: auto;
+    padding: 8px 14px;
+    font-size: 13px;
+}
+
+.quick-date-panel {
+    width: 100%;
+    max-width: 320px;
+    box-sizing: border-box;
+    margin-top: 8px;
+}
+
+.quick-date-panel[hidden] {
+    display: none !important;
+}
+
+.quick-date-panel button:disabled {
+    opacity: 0.3;
+    cursor: not-allowed;
+}
