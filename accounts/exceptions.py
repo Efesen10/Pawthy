@@ -48,6 +48,9 @@ def problem_exception_handler(exc, context):
         status_code, code = 401, "UNAUTHORIZED"
         title = "Missing or invalid authentication"
         detail = "Missing or invalid authentication."
+        # The web client shows a "session expired" message for this exact text.
+        if str(exc.detail) == "Token expired.":
+            detail = "Token expired."
         headers["WWW-Authenticate"] = "Bearer"
     elif isinstance(exc, exceptions.Throttled):
         status_code, code = 429, "TOO_MANY_REQUESTS"
