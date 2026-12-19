@@ -912,6 +912,8 @@ paths:
       - Diary
       operationId: getObservationStatistics
       summary: Symptom frequency and timeline for authorized user
+      description: Inclusive clinic-local date range. Count distinct reported calendar days per symptom, not
+        repeated entries. Both roles may read authorized pets only; unrecorded days imply nothing about health.
       x-roles:
       - PET_OWNER
       - VETERINARIAN
@@ -2735,6 +2737,7 @@ components:
         count:
           type: integer
           minimum: 0
+          description: Number of distinct calendar days with this reported symptom.
           example: 4
       required:
       - symptom_code
@@ -2752,7 +2755,8 @@ components:
           type: string
         reported_count:
           type: integer
-          minimum: 0
+          const: 1
+          description: A reported symptom on this date; duplicate entries do not increase the count.
       required:
       - date
       - symptom_code
@@ -2760,8 +2764,9 @@ components:
       - reported_count
     DiaryStatistics:
       type: object
-      description: Counts of owner-submitted observations, not medically verified illness incidence. No 
-        entry does not imply good health.
+      description: Owner-reported distinct calendar days per symptom (Europe/Istanbul), not medically verified
+        illness incidence. No entry does not imply good health. Multiple symptoms and separate explicit normal
+        entries can occur on the same date.
       properties:
         pet_id:
           type: string
@@ -2779,12 +2784,26 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/TimelinePoint'
+        observed_days:
+          type: array
+          description: Dates with at least one entry, including note-only entries. Missing dates are unknown.
+          items:
+            type: string
+            format: date
+        normal_days:
+          type: array
+          description: Dates with an explicit Normal / No Concerns entry. A separate symptom entry may also exist that day.
+          items:
+            type: string
+            format: date
       required:
       - pet_id
       - from_date
       - to_date
       - symptom_frequency
       - symptom_timeline
+      - observed_days
+      - normal_days
     SymptomOption:
       type: object
       properties:
