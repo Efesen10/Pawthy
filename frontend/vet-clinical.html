@@ -4,9 +4,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Pawthy | Clinical Records</title>
-    <link rel="stylesheet" href="css/vet.css?v=sprint4-header-actions1">
+    <link rel="stylesheet" href="css/vet.css?v=sprint4-final-logo">
     <link rel="icon" type="image/png" href="assets/pawthy-logo.png">
-    <script src="js/vet.js?v=sprint4-header-actions1" defer></script>
+    <script src="js/vet.js?v=sprint4-navigation-final1" defer></script>
 </head>
 
 <body class="vet-page">
@@ -196,57 +196,56 @@
 
         <dialog id="clinicalDetailsModal" class="owner-modal clinical-detail-dialog">
 
-            <h2>Clinical Record Details</h2>
+    <h2>Clinical Record Details</h2>
 
-            <div class="observation-details">
+    <p id="clinicalDetailId" hidden></p>
 
-                <label hidden>Record ID</label>
-                <p id="clinicalDetailId" hidden>—</p>
+    <p id="clinicalDetailPet" class="clinical-pet-name"></p>
 
-                <label>Pet Name</label>
-                <p id="clinicalDetailPet">—</p>
+    <div class="clinical-summary">
+        <div>
+            <label>Visit Date</label>
+            <p id="clinicalDetailDate">—</p>
+        </div>
+        <div>
+            <label>Visit Type</label>
+            <p id="clinicalDetailType">—</p>
+        </div>
+        <div>
+            <label>Diagnosis</label>
+            <p id="clinicalDetailDiagnosis">—</p>
+        </div>
+    </div>
 
-                <label>Visit Date</label>
-                <p id="clinicalDetailDate">—</p>
+    <div class="clinical-information">
+        <section>
+            <label>Reason for Visit</label>
+            <p id="clinicalDetailReason">—</p>
+        </section>
+        <section>
+            <label>Clinical Findings</label>
+            <p id="clinicalDetailFindings">—</p>
+        </section>
+        <section>
+            <label>Treatment</label>
+            <p id="clinicalDetailTreatment">—</p>
+        </section>
+        <section>
+            <label>Medication</label>
+            <p id="clinicalDetailMedication">—</p>
+        </section>
+        <section>
+            <label>Additional Clinical Notes</label>
+            <p id="clinicalDetailNotes">—</p>
+        </section>
+    </div>
 
-                <label>Visit Type</label>
-                <p id="clinicalDetailType">—</p>
-<label>Reason for Visit</label>
-<p id="clinicalDetailReason">—</p>
+    <div class="modal-actions">
+        <button type="button" id="closeClinicalDetails">Close</button>
+        <button type="button" id="editClinicalButton" disabled>Edit Record</button>
+    </div>
 
-<label>Clinical Findings</label>
-<p id="clinicalDetailFindings">—</p>
-                <label>Diagnosis</label>
-                <p id="clinicalDetailDiagnosis">—</p>
-
-                <label>Treatment</label>
-                <p id="clinicalDetailTreatment">—</p>
-
-                <label>Medication</label>
-                <p id="clinicalDetailMedication">—</p>
-
-                <label>Additional Notes</label>
-                <p id="clinicalDetailNotes">—</p>
-
-            </div>
-
-            <div class="modal-actions">
-
-                <button
-                    type="button"
-                    id="editClinicalButton"
-                    disabled
-                >
-                    Edit Record
-                </button>
-
-                <button type="button" id="closeClinicalDetails">
-                    Close
-                </button>
-
-            </div>
-
-        </dialog>
+</dialog>
 
         <!-- EDIT CLINICAL RECORD -->
 

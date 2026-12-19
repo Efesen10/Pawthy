@@ -4,10 +4,10 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Pawthy | Clinic Availability</title>
-    <link rel="stylesheet" href="css/vet.css?v=sprint4-calendar-exact1">
+    <link rel="stylesheet" href="css/vet.css?v=sprint4-final-logo">
     <link rel="icon" type="image/png" href="assets/pawthy-logo.png">
     <script src="js/calendar-intervals.js?v=1" defer></script>
-    <script src="js/vet.js?v=sprint4-calendar-exact1" defer></script>
+    <script src="js/vet.js?v=sprint4-integrated1" defer></script>
 </head>
 
 <body class="vet-page">
@@ -49,7 +49,7 @@
 
         <!-- CLINIC SETTINGS -->
 
-        <section class="clinic-settings-grid">
+        <section class="clinic-settings-grid availability-settings">
 
             <article class="owners-panel clinic-setting-card">
 
@@ -61,148 +61,7 @@
                     Working hours are not loaded yet.
                 </p>
 
-                <button id="editWorkingHoursButton">
-                    Edit Working Hours
-                </button>
-
-            </article>
-
-            <article class="owners-panel clinic-setting-card">
-
-                <h2>Clinic Contact</h2>
-
-                <p>Manage the phone number displayed to pet owners.</p>
-
-                <p id="clinicPhoneDisplay">—</p>
-
-                <button id="editClinicContactButton">
-                    Edit Contact Number
-                </button>
-
-            </article>
-
-        </section>
-
-        <!-- AVAILABILITY CALENDAR -->
-
-        <section class="owners-panel">
-
-            <div class="owners-toolbar">
-                <div>
-                    <h2>Availability Calendar</h2>
-                    <p id="calendarPeriod"></p>
-                </div>
-
-                <button id="createAvailabilityButton">
-                    + Add Time Block
-                </button>
-            </div>
-
-            <div class="calendar-toolbar">
-
-                <div class="calendar-navigation">
-                    <button id="previousPeriod">‹</button>
-                    <button id="todayButton">Today</button>
-                    <button id="nextPeriod">›</button>
-                </div>
-
-                <div class="calendar-view-buttons">
-                    <button id="dayViewButton">Day</button>
-                    <button id="weekViewButton">Week</button>
-                </div>
-
-            </div>
-
-            <div class="calendar-legend">
-
-                <span class="legend-item">
-                    <span class="legend-color available"></span>
-                    Available
-                </span>
-
-                <span class="legend-item">
-                    <span class="legend-color busy"></span>
-                    Busy / Unavailable
-                </span>
-
-                <span class="legend-item">
-                    <span class="legend-color closed"></span>
-                    Closed
-                </span>
-
-            </div>
-
-            <p id="availabilityMessage" role="status">
-                Loading saved time blocks...
-            </p>
-
-            <div class="table-wrapper">
-                <div id="availabilityCalendar"></div>
-            </div>
-
-        </section>
-
-        <footer>
-            Pawthy — Veterinary Management System
-        </footer>
-
-    </main>
-
-    <!-- ADD TIME BLOCK -->
-
-    <dialog id="availabilityModal" class="owner-modal pet-modal">
-
-        <h2 id="availabilityModalTitle">Add Time Block</h2>
-
-        <form id="availabilityForm">
-
-            <label for="availabilityDate">Date *</label>
-            <input type="date" id="availabilityDate" required>
-
-            <label for="availabilityStart">Start Time *</label>
-            <input type="time" id="availabilityStart" required>
-
-            <label for="availabilityEnd">End Time *</label>
-            <input type="time" id="availabilityEnd" required>
-
-            <label for="availabilityStatus">Status *</label>
-
-            <select id="availabilityStatus" required>
-                <option value="">Select status</option>
-                <option value="available">Available</option>
-                <option value="busy">Busy / Unavailable</option>
-            </select>
-
-            <p id="availabilityError" role="alert"></p>
-
-            <div class="modal-actions">
-
-                <button type="button" id="cancelAvailabilityButton">
-                    Cancel
-                </button>
-
-                <button type="submit" id="saveAvailabilityButton" disabled>
-                    Save Time Block
-                </button>
-
-            </div>
-
-        </form>
-
-    </dialog>
-
-    <!-- WEEKLY WORKING HOURS -->
-
-    <dialog id="workingHoursModal" class="owner-modal pet-modal">
-
-        <h2>Weekly Working Hours</h2>
-
-        <p>
-            Set opening and closing times for each working day.
-            Mark non-working days as closed.
-        </p>
-
-        <form id="workingHoursForm">
+                <form id="workingHoursForm">
 
             <div class="working-hours-table">
 
@@ -318,11 +177,159 @@
             <div class="modal-actions">
 
                 <button type="button" id="cancelWorkingHoursButton">
-                    Cancel
+                    Reset Changes
                 </button>
 
                 <button type="submit" id="saveWorkingHoursButton" disabled>
-                    Save Working Hours
+                    Save Changes
+                </button>
+
+            </div>
+
+        </form>
+
+            </article>
+
+
+<article class="owners-panel clinic-setting-card blocked-time-card">
+    <div class="owners-toolbar">
+        <h2>Blocked Time</h2>
+        <button type="button" id="addBlockedTime">+ Add Block</button>
+    </div>
+    <p>Manage exceptions to your regular working hours.</p>
+    <p id="blockedTimeMessage" role="status">Loading time blocks...</p>
+    <div class="table-wrapper">
+        <table class="owners-table blocked-time-table">
+            <thead>
+                <tr>
+                    <th><button type="button" id="sortBlockedTime">Date ↑</button></th>
+                    <th>Time</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody id="blockedTimeBody"></tbody>
+        </table>
+    </div>
+</article>
+
+
+        </section>
+
+        <article class="owners-panel clinic-setting-card">
+
+                <h2>Clinic Contact</h2>
+
+                <p>Manage the phone number displayed to pet owners.</p>
+
+                <p id="clinicPhoneDisplay">—</p>
+
+                <button id="editClinicContactButton">
+                    Edit Contact Number
+                </button>
+
+            </article>
+
+<!-- AVAILABILITY CALENDAR -->
+
+        <section class="owners-panel">
+
+            <div class="owners-toolbar">
+                <div>
+                    <h2>Availability Calendar</h2>
+                    <p id="calendarPeriod"></p>
+                </div>
+
+                <button id="createAvailabilityButton">
+                    + Add Time Block
+                </button>
+            </div>
+
+            <div class="calendar-toolbar">
+
+                <div class="calendar-navigation">
+                    <button id="previousPeriod">‹</button>
+                    <button id="todayButton">Today</button>
+                    <button id="nextPeriod">›</button>
+                </div>
+
+                <div class="calendar-view-buttons">
+                    <button id="dayViewButton">Day</button>
+                    <button id="weekViewButton">Week</button>
+                </div>
+
+            </div>
+
+            <div class="calendar-legend">
+
+                <span class="legend-item">
+                    <span class="legend-color available"></span>
+                    Available
+                </span>
+
+                <span class="legend-item">
+                    <span class="legend-color busy"></span>
+                    Busy / Unavailable
+                </span>
+
+                <span class="legend-item">
+                    <span class="legend-color closed"></span>
+                    Closed
+                </span>
+
+            </div>
+
+            <p id="availabilityMessage" role="status">
+                Loading saved time blocks...
+            </p>
+
+            <div class="table-wrapper">
+                <div id="availabilityCalendar"></div>
+            </div>
+
+        </section>
+
+        <footer>
+            Pawthy — Veterinary Management System
+        </footer>
+
+    </main>
+
+    <!-- ADD TIME BLOCK -->
+
+    <dialog id="availabilityModal" class="owner-modal pet-modal">
+
+        <h2 id="availabilityModalTitle">Add Time Block</h2>
+
+        <form id="availabilityForm">
+
+            <label for="availabilityDate">Date *</label>
+            <input type="date" id="availabilityDate" required>
+
+            <label for="availabilityStart">Start Time *</label>
+            <input type="time" id="availabilityStart" required>
+
+            <label for="availabilityEnd">End Time *</label>
+            <input type="time" id="availabilityEnd" required>
+
+            <label for="availabilityStatus">Status *</label>
+
+            <select id="availabilityStatus" required>
+                <option value="">Select status</option>
+                <option value="available">Available</option>
+                <option value="busy">Busy / Unavailable</option>
+            </select>
+
+            <p id="availabilityError" role="alert"></p>
+
+            <div class="modal-actions">
+
+                <button type="button" id="cancelAvailabilityButton">
+                    Cancel
+                </button>
+
+                <button type="submit" id="saveAvailabilityButton" disabled>
+                    Save Time Block
                 </button>
 
             </div>
@@ -330,6 +337,10 @@
         </form>
 
     </dialog>
+
+    <!-- WEEKLY WORKING HOURS -->
+
+
 
     <!-- CLINIC CONTACT -->
 

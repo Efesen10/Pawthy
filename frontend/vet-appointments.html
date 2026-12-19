@@ -4,9 +4,10 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Pawthy | Appointments</title>
-    <link rel="stylesheet" href="css/vet.css?v=sprint4-header-actions1">
+    <link rel="stylesheet" href="css/vet.css?v=sprint4-final-logo">
     <link rel="icon" type="image/png" href="assets/pawthy-logo.png">
-    <script src="js/vet.js?v=sprint4-calendar-exact1" defer></script>
+    <script src="js/calendar-intervals.js?v=1" defer></script>
+    <script src="js/vet.js?v=sprint4-integrated1" defer></script>
 </head>
 
 <body class="vet-page">
@@ -46,10 +47,14 @@
         <section class="owners-panel">
 
             <div class="owners-toolbar">
-                <h2>Scheduled Appointments</h2>
+                <div>
+                    <h2>Appointment Calendar</h2>
+                    <a class="clinic-availability-link"
+                       href="vet-availability.html">Manage Clinic Availability</a>
+                </div>
 
                 <button id="createAppointmentButton">
-                    + Create Appointment
+                    + Add Appointment
                 </button>
             </div>
 

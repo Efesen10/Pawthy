@@ -179,10 +179,21 @@ async function apiRequest(path, options = {}) {
     });
 
     if (response.status === 401) {
+        const data = await response.json().catch(() => null);
+        const hadToken = Boolean(sessionStorage.getItem("pawthy_token"));
+
         sessionStorage.removeItem("pawthy_token");
         sessionStorage.removeItem("pawthy_role");
-        window.location.replace("login.html");
-        throw new Error("Session expired.");
+        sessionStorage.removeItem("pawthy_user");
+
+        const message = data?.detail === "Token expired."
+            ? "Your session has expired. Please log in again."
+            : "Your session is no longer valid. Please log in again.";
+
+        if (hadToken) alert(message);
+
+        window.location.replace("vet-login.html");
+        throw new Error(message);
     }
 
     const data = response.status === 204
@@ -1419,6 +1430,108 @@ if (availabilityForm) {
     }
 
 
+    // Sprint 4 - Independent time block list
+    const blockedBody = p1Field("blockedTimeBody");
+    const blockedMessage = p1Field("blockedTimeMessage");
+    let blockedAscending = true;
+    let savedBlocks = [];
+    let blockedGeneration = 0;
+
+    function renderBlockedTime() {
+        blockedBody.replaceChildren();
+
+        const records = [...savedBlocks].sort((a,b) =>
+            (new Date(a.starts_at) - new Date(b.starts_at)) *
+            (blockedAscending ? 1 : -1)
+        );
+
+        blockedMessage.textContent = records.length
+            ? ""
+            : "No saved time blocks.";
+
+        records.forEach(item => {
+            const row = blockedBody.insertRow();
+            const first = p1Date(item.starts_at);
+            const last = p1Date(item.ends_at);
+
+            row.insertCell().textContent = displayDate(first) +
+                (first !== last ? " – " + displayDate(last) : "");
+
+            row.insertCell().textContent =
+                p1Time(item.starts_at) + "–" + p1Time(item.ends_at);
+
+            row.insertCell().textContent =
+                item.status === "AVAILABLE" ? "Available" : "Blocked";
+
+            const actions = row.insertCell();
+
+            if (!item.legacy && first === last) {
+                p1Button(actions, "Edit", () => {
+                    openAvailabilityModal(new Date(item.starts_at),9);
+                    editingBlock = item;
+                    p1Field("availabilityModalTitle").textContent = "Edit Time Block";
+                    dateInput.value = first;
+                    startInput.value = p1Time(item.starts_at);
+                    endInput.value = p1Time(item.ends_at);
+                    p1Field("availabilityStatus").value = item.status.toLowerCase();
+                });
+            }
+
+            p1Button(actions, "Remove", async () => {
+                if (!confirm("Remove this time block? Existing appointments are preserved.")) return;
+
+                try {
+                    await apiRequest(
+                        (item.legacy ? "/busy-times/" : "/availability/blocks/") + item.id,
+                        {method:"DELETE"}
+                    );
+                    await loadBlockedTime();
+                    await renderCalendar();
+                } catch(err) {
+                    blockedMessage.textContent = err.message;
+                }
+            });
+        });
+    }
+
+    async function loadBlockedTime() {
+        const generation = ++blockedGeneration;
+        blockedMessage.textContent = "Loading time blocks...";
+        blockedBody.replaceChildren();
+
+        try {
+            const [blocks, legacy] = await Promise.all([
+                p1All("/availability/blocks", {}),
+                p1All("/busy-times", {})
+            ]);
+
+            if (generation !== blockedGeneration) return;
+
+            savedBlocks = [
+                ...blocks.map(b => ({...b, legacy:false})),
+                ...legacy.map(b => ({...b, legacy:true, status:"BUSY"}))
+            ];
+
+            renderBlockedTime();
+        } catch(err) {
+            if (generation === blockedGeneration) {
+                blockedMessage.textContent = "Unable to load time blocks: " + err.message;
+            }
+        }
+    }
+
+    p1Field("sortBlockedTime").addEventListener("click", () => {
+        blockedAscending = !blockedAscending;
+        p1Field("sortBlockedTime").textContent =
+            blockedAscending ? "Date ↑" : "Date ↓";
+        renderBlockedTime();
+    });
+
+    p1Field("addBlockedTime").addEventListener("click", () => {
+        openAvailabilityModal(new Date(),9);
+        p1Field("availabilityStatus").value = "busy";
+    });
+
     let calendarGeneration = 0;
     let editingBlock = null;
     async function renderCalendar() {
@@ -1557,7 +1670,7 @@ if (availabilityForm) {
                 }
                 p1Button(line, "Remove block", async () => {
                     if (!confirm("Remove this time block? Existing appointments are preserved.")) return;
-                    try { await apiRequest(route + item.id, {method:"DELETE"}); await renderCalendar(); }
+                    try { await apiRequest(route + item.id, {method:"DELETE"}); await loadBlockedTime(); await renderCalendar(); }
                     catch (err) { message.textContent = err.message; }
                 });
             }
@@ -1646,11 +1759,13 @@ if (availabilityForm) {
                 status:p1Field("availabilityStatus").value.toUpperCase()
             })});
             modal.close();
+            await loadBlockedTime();
             await renderCalendar();
         } catch (err) { error.textContent = err.message; }
         finally { saveBlock.disabled = false; }
     });
 
+    loadBlockedTime();
     window.addEventListener("pawthy-schedule-updated", renderCalendar);
     renderCalendar();
 }
@@ -1689,7 +1804,13 @@ if (appointmentForm) {
     schedule.className = "appointment-day-schedule";
 
     layout.append(mini, schedule);
-    message.before(layout);
+    const appointmentFilters = document.querySelector(".appointment-filters");
+    appointmentFilters.before(layout);
+
+    const historyHeading = document.createElement("h2");
+    historyHeading.textContent = "Appointment History & Search";
+    historyHeading.className = "appointment-history-heading";
+    appointmentFilters.before(historyHeading);
 
     function dayKey(date) {
         return date.getFullYear() + "-" +
@@ -1748,7 +1869,37 @@ if (appointmentForm) {
         month.addEventListener("change", changeMonth);
         year.addEventListener("change", changeMonth);
 
-        heading.append(month, year);
+        function moveMonth(delta) {
+            const target = new Date(y,m+delta,1,12);
+            if (target.getFullYear() < current-100 ||
+                target.getFullYear() > current+20) return;
+
+            appointmentDay = new Date(
+                target.getFullYear(),
+                target.getMonth(),
+                Math.min(appointmentDay.getDate(),
+                    new Date(target.getFullYear(),
+                        target.getMonth()+1,0).getDate()),
+                12
+            );
+
+            renderAppointmentMonth();
+            renderAppointmentSchedule();
+        }
+
+        const previous = document.createElement("button");
+        previous.type = "button";
+        previous.textContent = "‹";
+        previous.setAttribute("aria-label","Previous month");
+        previous.addEventListener("click",()=>moveMonth(-1));
+
+        const next = document.createElement("button");
+        next.type = "button";
+        next.textContent = "›";
+        next.setAttribute("aria-label","Next month");
+        next.addEventListener("click",()=>moveMonth(1));
+
+        heading.append(previous, month, year, next);
         mini.appendChild(heading);
 
         const grid = document.createElement("div");
@@ -1775,6 +1926,7 @@ if (appointmentForm) {
 
             button.type = "button";
             button.textContent = d;
+            button.dataset.date = dayKey(date);
 
             const active = d === appointmentDay.getDate();
 
@@ -1797,6 +1949,42 @@ if (appointmentForm) {
         }
 
         mini.appendChild(grid);
+
+        const markerMessage = document.createElement("p");
+        markerMessage.className = "calendar-marker-message";
+        markerMessage.textContent = "Loading appointment dates...";
+        mini.appendChild(markerMessage);
+
+        const from = dayKey(new Date(y,m,1,12));
+        const to = dayKey(new Date(y,m+1,1,12));
+
+        p1All("/appointments",{
+            status:"CONFIRMED",
+            from:p1Stamp(from,"00:00"),
+            to:p1Stamp(to,"00:00")
+        }).then(rows=>{
+            if (!grid.isConnected) return;
+
+            const dates = new Set(rows.map(a=>p1Date(a.starts_at)));
+
+            grid.querySelectorAll("button[data-date]").forEach(button=>{
+                if (!dates.has(button.dataset.date)) return;
+
+                button.classList.add("has-appointment");
+                button.setAttribute("aria-label",
+                    button.dataset.date + ", confirmed appointment");
+            });
+
+            markerMessage.textContent = dates.size
+                ? "• Confirmed appointment"
+                : "No confirmed appointments this month.";
+
+        }).catch(()=>{
+            if (grid.isConnected) {
+                markerMessage.textContent =
+                    "Appointment dates could not be loaded.";
+            }
+        });
 
         p1Button(mini, "Today", () => {
             appointmentDay = new Date(
@@ -1841,54 +2029,102 @@ if (appointmentForm) {
 
             content.replaceChildren();
 
-            const intervals = [...data.intervals].sort(
-                (a,b) => new Date(a.starts_at) -
-                         new Date(b.starts_at)
-            );
+            const wrapper = document.createElement("div");
+            wrapper.className = "daily-schedule-wrapper";
 
-            const visible = intervals.filter(
-                item => item.status !== "CLOSED"
-            );
+            const daily = document.createElement("table");
+            daily.className = "daily-schedule-table";
 
-            if (!visible.length) {
-                content.textContent =
-                    "No working hours or appointments for this day.";
+            const header = daily.createTHead().insertRow();
+
+            ["Time", "Pet / Owner", "Reason", "Status", "Action"].forEach(label => {
+                const th = document.createElement("th");
+                th.textContent = label;
+                header.appendChild(th);
+            });
+
+            const body = daily.createTBody();
+            const appointments = data.events.filter(e => e.appointment);
+            const rows = [];
+
+            data.intervals.forEach(item => {
+                if (item.status === "CLOSED") return;
+
+                let ranges = [[
+                    new Date(item.starts_at).getTime(),
+                    new Date(item.ends_at).getTime()
+                ]];
+
+                appointments.forEach(event => {
+                    const a = new Date(event.starts_at).getTime();
+                    const b = new Date(event.ends_at).getTime();
+
+                    ranges = ranges.flatMap(([x,y]) => {
+                        if (b <= x || a >= y) return [[x,y]];
+                        return [[x,Math.min(a,y)],
+                                [Math.max(b,x),y]].filter(r=>r[1]>r[0]);
+                    });
+                });
+
+                ranges.forEach(([x,y]) => rows.push({
+                    starts_at: new Date(x).toISOString(),
+                    ends_at: new Date(y).toISOString(),
+                    status: item.status === "BUSY" ? "BLOCKED" : item.status
+                }));
+            });
+
+            rows.push(...appointments);
+            rows.sort((a,b)=>new Date(a.starts_at)-new Date(b.starts_at));
+
+            rows.forEach(item => {
+                const row = body.insertRow();
+                const a = item.appointment;
+
+                p1Cell(row,p1Time(item.starts_at)+" – "+p1Time(item.ends_at));
+
+                p1Cell(row,a
+                    ? a.pets.map(p=>p.pet_name).join(", ")+" / "+(a.owner_name || "—")
+                    : "—");
+
+                p1Cell(row,a?.visit_reason || "—");
+
+                const status = row.insertCell();
+                const badge = document.createElement("span");
+                badge.className = "daily-status";
+                badge.dataset.status = item.status;
+                badge.textContent = displayLabel(item.status);
+                status.appendChild(badge);
+
+                const action = row.insertCell();
+
+                const slot = item.status === "AVAILABLE"
+                    ? PawthyCalendar.minuteWindow({
+                        start: Date.parse(item.starts_at),
+                        end: Date.parse(item.ends_at)
+                    }, 30, 10)
+                    : null;
+
+                if (a) {
+                    p1Button(action,"View",()=>show(a));
+                } else if (slot) {
+                    p1Button(action,"Add",()=>{
+                        open(null,{
+                            date:p1Date(item.starts_at),
+                            start:slot.start,
+                            end:slot.end
+                        });
+                    });
+                } else {
+                    action.textContent = "—";
+                }
+            });
+
+            if (!rows.length) {
+                content.textContent = "No working hours or appointments for this day.";
+            } else {
+                wrapper.appendChild(daily);
+                content.appendChild(wrapper);
             }
-
-            visible.forEach(item => {
-                const row = document.createElement("div");
-                row.className = "appointment-interval";
-                row.dataset.status = item.status;
-
-                const time = document.createElement("strong");
-                time.textContent =
-                    p1Time(item.starts_at) + " - " +
-                    p1Time(item.ends_at);
-
-                const status = document.createElement("span");
-                status.textContent = displayLabel(item.status);
-
-                row.append(time, status);
-                content.appendChild(row);
-            });
-
-            const events = data.events.filter(
-                item => item.appointment
-            );
-
-            events.forEach(item => {
-                const row = document.createElement("div");
-                row.className = "appointment-event";
-
-                const text = document.createElement("span");
-                text.textContent =
-                    p1Time(item.starts_at) + " - " +
-                    p1Time(item.ends_at) + " | " +
-                    (item.appointment.owner_name || "Appointment");
-
-                row.appendChild(text);
-                content.appendChild(row);
-            });
 
         } catch (err) {
             if (generation === scheduleGeneration) {
@@ -1908,7 +2144,27 @@ if (appointmentForm) {
         try {
             const rows = await p1All("/pet-owners/" + encodeURIComponent(ownerSelect.value) + "/pets", {include_archived:"true"});
             if (generation !== petGeneration) return;
-            rows.filter(p => p.clinical_status === "ACTIVE").forEach(p => p1Option(petSelect,p.id,p.name,selectedIds.includes(p.id)));
+            const activePets = rows.filter(
+                p => p.clinical_status === "ACTIVE"
+            );
+
+            error.textContent = "";
+
+            if (!activePets.length) {
+                const empty = new Option(
+                    "No registered active pets for this owner.", ""
+                );
+                empty.disabled = true;
+                petSelect.add(empty);
+                error.textContent =
+                    "Select an owner with at least one active pet.";
+                return;
+            }
+
+            activePets.forEach(p =>
+                p1Option(petSelect,p.id,p.name,selectedIds.includes(p.id))
+            );
+
             petSelect.disabled = false;
             save.disabled = false;
         } catch (err) { if (generation === petGeneration) error.textContent = err.message; }
@@ -1924,6 +2180,7 @@ if (appointmentForm) {
         detail.showModal();
     }
     async function load() {
+        renderAppointmentMonth();
         renderAppointmentSchedule();
         message.textContent = "Loading appointments…";
         table.replaceChildren();
@@ -2045,9 +2302,9 @@ if (document.body.classList.contains("vet-page")) {
         const pages = [
             ["Dashboard", "vet-dashboard.html"],
             ["Pet Owners", "vet-owners.html"],
-            ["Vaccination Reminders", "vet-reminders.html"],
-            ["Clinic Availability", "vet-availability.html"],
-            ["Appointments", "vet-appointments.html"]
+            ["Clinic Reminders", "vet-reminders.html"],
+            ["Appointments", "vet-appointments.html"],
+            ["Clinic Availability", "vet-availability.html"]
         ];
 
         const currentPage =
@@ -2603,62 +2860,92 @@ if (workingHoursForm) {
     });
 
     let weeklyPeriods = [];
+    let weeklyReady = false;
     const weeklySave = p1Field("saveWorkingHoursButton");
+    const summary = p1Field("workingHoursSummary");
+
     async function loadWeekly() {
-        const data = await apiRequest("/veterinarian/schedule");
-        weeklyPeriods = data.periods;
-        p1Field("workingHoursSummary").textContent = weeklyPeriods.length
-            ? weeklyPeriods.map(p => days[p.day_of_week-1] + " " + p.start_time + "–" + p.end_time).join("; ")
-            : "No recurring opening hours configured.";
-    }
-    loadWeekly().catch(err => p1Field("workingHoursSummary").textContent = err.message);
-    document.getElementById("editWorkingHoursButton").addEventListener("click", async () => {
+        weeklyReady = false;
         weeklySave.disabled = true;
-        modal.showModal();
+
+        days.forEach(day => {
+            p1Field(day+"Open").disabled = true;
+            p1Field(day+"Start").disabled = true;
+            p1Field(day+"End").disabled = true;
+        });
+
         try {
-            await loadWeekly();
+            const data = await apiRequest("/veterinarian/schedule");
+            weeklyPeriods = data.periods;
+
             if (new Set(weeklyPeriods.map(p=>p.day_of_week)).size !== weeklyPeriods.length) {
-                error.textContent = "Multiple periods per day exist. This form cannot safely replace them; use the API.";
+                summary.textContent = "Multiple working periods exist. Editing is disabled to preserve your schedule.";
                 return;
             }
-            days.forEach((day,index)=>{
-                const period=weeklyPeriods.find(p=>p.day_of_week===index+1);
-                p1Field(day+"Open").checked=!!period;
-                p1Field(day+"Start").value=period?.start_time||"";
-                p1Field(day+"End").value=period?.end_time||"";
-                p1Field(day+"Open").dispatchEvent(new Event("change"));
+
+            days.forEach((day,index) => {
+                const period = weeklyPeriods.find(p=>p.day_of_week===index+1);
+                const open = p1Field(day+"Open");
+                open.disabled = false;
+                open.checked = !!period;
+                p1Field(day+"Start").value = period?.start_time || "";
+                p1Field(day+"End").value = period?.end_time || "";
+                open.dispatchEvent(new Event("change"));
             });
-            weeklySave.disabled=false;
-        } catch(err) {error.textContent=err.message;}
+
+            weeklyReady = true;
+            weeklySave.disabled = false;
+            summary.textContent = "Select your working days and opening hours.";
+        } catch(err) {
+            summary.textContent = "Unable to load working hours: " + err.message;
+        }
+    }
+
+    loadWeekly();
+
+    p1Field("cancelWorkingHoursButton").addEventListener("click", () => {
+        error.textContent = "";
+        loadWeekly();
     });
-
-    document.getElementById("cancelWorkingHoursButton")
-        .addEventListener("click", () => {
-
-            workingHoursForm.reset();
-
-            days.forEach(day => {
-
-                document.getElementById(day + "Open")
-                    .dispatchEvent(new Event("change"));
-
-            });
-
-            error.textContent = "";
-            modal.close();
-
-        });
 
     workingHoursForm.addEventListener("submit", async event => {
         event.preventDefault();
-        if (!validateWorkingHours() || !workingHoursForm.reportValidity()) return;
-        weeklySave.disabled=true;
+
+        if (!weeklyReady || weeklySave.disabled ||
+            !validateWorkingHours() ||
+            !workingHoursForm.reportValidity()) return;
+
+        weeklySave.disabled = true;
+
         try {
-            const periods=days.flatMap((day,index)=>p1Field(day+"Open").checked?[{day_of_week:index+1,start_time:p1Field(day+"Start").value,end_time:p1Field(day+"End").value}]:[]);
-            await apiRequest("/veterinarian/schedule",{method:"PUT",body:JSON.stringify({timezone:"Europe/Istanbul",periods})});
-            modal.close();await loadWeekly();window.dispatchEvent(new Event("pawthy-schedule-updated"));
-        }catch(err){error.textContent=err.message;}
-        finally{weeklySave.disabled=false;}
+            const periods = days.flatMap((day,index) =>
+                p1Field(day+"Open").checked ? [{
+                    day_of_week:index+1,
+                    start_time:p1Field(day+"Start").value,
+                    end_time:p1Field(day+"End").value
+                }] : []
+            );
+
+            await apiRequest("/veterinarian/schedule", {
+                method:"PUT",
+                body:JSON.stringify({
+                    timezone:"Europe/Istanbul",
+                    periods
+                })
+            });
+
+            await loadWeekly();
+
+            if (weeklyReady) {
+                summary.textContent = "Working hours saved successfully.";
+            }
+
+            window.dispatchEvent(new Event("pawthy-schedule-updated"));
+        } catch(err) {
+            error.textContent = err.message;
+        } finally {
+            weeklySave.disabled = !weeklyReady;
+        }
     });
 
 }
@@ -3324,10 +3611,192 @@ if (observationsTable) {
         field("observationDetailsModal").showModal();
     }
 
+
+    const analytics = document.getElementById("observationAnalytics");
+    const frequencyChart = document.getElementById("symptomFrequencyChart");
+    const timelineChart = document.getElementById("symptomTimelineChart");
+    const symptomSelect = document.getElementById("analyticsSymptom");
+
+    const chartColors = [
+        "#729D79", "#D6A56D", "#779CB9",
+        "#B78DA7", "#D18479", "#83B7AD",
+        "#A59AC9", "#B4B66C"
+    ];
+
+    let statistics = null;
+
+    function renderFrequency() {
+        frequencyChart.replaceChildren();
+
+        const items = statistics.symptom_frequency;
+        const total = items.reduce((sum, item) => sum + item.count, 0);
+
+        if (!total) {
+            frequencyChart.textContent = "No reported symptoms in this period.";
+            return;
+        }
+
+        let offset = 0;
+        const segments = items.map((item, index) => {
+            const start = offset;
+            offset += item.count / total * 100;
+            return `${chartColors[index % chartColors.length]} ${start}% ${offset}%`;
+        });
+
+        const donut = document.createElement("div");
+        donut.className = "symptom-donut";
+        donut.style.background = `conic-gradient(${segments.join(",")})`;
+
+        const center = document.createElement("div");
+        center.className = "symptom-donut-center";
+        center.textContent = `${total} symptom-days`;
+        donut.appendChild(center);
+
+        const legend = document.createElement("div");
+        legend.className = "analytics-legend";
+
+        items.forEach((item, index) => {
+            const line = document.createElement("div");
+            const dot = document.createElement("span");
+            dot.className = "analytics-dot";
+            dot.style.background = chartColors[index % chartColors.length];
+
+            const label = document.createElement("span");
+            label.textContent = `${item.display_name}: ${item.count}`;
+
+            line.append(dot, label);
+            legend.appendChild(line);
+        });
+
+        frequencyChart.append(donut, legend);
+    }
+
+    function renderTimeline() {
+        timelineChart.replaceChildren();
+        if (!statistics) return;
+
+        const selected = symptomSelect.value;
+        const weeks = new Map();
+
+        statistics.symptom_timeline.forEach(item => {
+            if (selected && item.symptom_code !== selected) return;
+
+            const date = new Date(item.date + "T12:00:00Z");
+            date.setUTCDate(date.getUTCDate() - (date.getUTCDay() + 6) % 7);
+            const week = date.toISOString().slice(0, 10);
+
+            weeks.set(week, (weeks.get(week) || 0) + item.reported_count);
+        });
+
+        if (!weeks.size) {
+            timelineChart.textContent = "No reported symptoms for this selection.";
+            return;
+        }
+
+        const maximum = Math.max(...weeks.values(), 1);
+        const bars = document.createElement("div");
+        bars.className = "analytics-bars";
+
+        [...weeks.entries()].sort().forEach(([week, count]) => {
+            const column = document.createElement("div");
+            column.className = "analytics-column";
+
+            const value = document.createElement("span");
+            value.textContent = count;
+
+            const bar = document.createElement("div");
+            bar.className = "analytics-bar";
+            bar.style.height = `${count / maximum * 120}px`;
+
+            const label = document.createElement("span");
+            label.textContent = week.split("-").reverse().join(".");
+
+            column.append(value, bar, label);
+            bars.appendChild(column);
+        });
+
+        timelineChart.appendChild(bars);
+    }
+
+    async function loadObservationAnalytics(pet, filters, generation, observations) {
+        if (!analytics) return;
+
+        analytics.hidden = false;
+        frequencyChart.textContent = "Loading statistics...";
+        timelineChart.textContent = "Loading statistics...";
+        symptomSelect.disabled = true;
+        statistics = null;
+
+        try {
+            const today = p1Date(new Date());
+            const dates = observations
+                .map(item => p1Date(item.observed_at))
+                .filter(Boolean)
+                .sort();
+
+            const end = filters.to_date ||
+                [today, filters.from_date, dates[dates.length - 1]]
+                    .filter(Boolean).sort().pop();
+
+            const start = filters.from_date ||
+                dates[0] || end;
+
+            if (start > end) {
+                throw new Error("Please select a valid statistics date range.");
+            }
+
+
+            const rangeLabel = document.getElementById("analyticsDateRange");
+            rangeLabel.textContent =
+                "Statistics period: " +
+                start.split("-").reverse().join(".") +
+                " – " +
+                end.split("-").reverse().join(".") +
+                ". Unrecorded days are unknown.";
+
+            const params = new URLSearchParams({
+                from_date: start,
+                to_date: end
+            });
+
+            const data = await apiRequest(
+                `/pets/${encodeURIComponent(pet.id)}/observation-statistics?${params}`
+            );
+
+            if (generation !== requestId) return;
+
+            statistics = data;
+
+            symptomSelect.replaceChildren(new Option("All symptoms", ""));
+
+            data.symptom_frequency.forEach(item => {
+                symptomSelect.add(new Option(item.display_name, item.symptom_code));
+            });
+
+            symptomSelect.disabled = !data.symptom_frequency.length;
+
+            renderFrequency();
+            renderTimeline();
+
+        } catch (error) {
+            if (generation !== requestId) return;
+
+            statistics = null;
+            frequencyChart.textContent = error.message || "Unable to load statistics.";
+            timelineChart.textContent = "Statistics unavailable.";
+        }
+    }
+
+    symptomSelect?.addEventListener("change", renderTimeline);
+
     async function loadObservations() {
         const currentRequest = ++requestId;
 
         observationsTable.replaceChildren();
+        if (analytics) analytics.hidden = true;
+        const rangeLabel = document.getElementById("analyticsDateRange");
+        if (rangeLabel) rangeLabel.textContent = "";
+        statistics = null;
 
         const pet = pets.find(p => p.id === petSelect.value);
 
@@ -3385,6 +3854,10 @@ if (observationsTable) {
             );
 
             if (currentRequest !== requestId) return;
+
+            loadObservationAnalytics(
+                pet, filters, currentRequest, observations
+            );
 
             observations.forEach(observation => {
                 const row = document.createElement("tr");
@@ -3846,6 +4319,69 @@ if (document.getElementById("dashboardSection")) {
         let petContext = null;
         let reminderTab = "active";
 
+        function setupClinicReminderTabs() {
+            const panel = table.closest(".owners-panel");
+            panel.classList.add("clinic-reminder-panel");
+
+            document.querySelector(".reminder-summary").hidden = true;
+            document.querySelector(".page-header h1").textContent =
+                "Clinic Reminders";
+
+            const tabs = document.createElement("div");
+            tabs.className = "pet-reminder-tabs";
+            tabs.setAttribute("role", "group");
+            tabs.setAttribute("aria-label", "Reminder history");
+
+            const buttons = [];
+
+            function updateOptions() {
+                const statuses = reminderTab === "active"
+                    ? ["UPCOMING", "DUE_TODAY", "OVERDUE"]
+                    : ["COMPLETED", "DISCONTINUED"];
+
+                filter.replaceChildren(new Option("All statuses", ""));
+                statuses.forEach(status =>
+                    filter.add(new Option(labels[status], status))
+                );
+            }
+
+            [["Active", "active"],
+             ["Completed history", "history"]].forEach(([label, value]) => {
+                const button = document.createElement("button");
+                button.type = "button";
+                button.textContent = label;
+                button.setAttribute("aria-pressed", String(value === reminderTab));
+
+                button.addEventListener("click", () => {
+                    reminderTab = value;
+                    buttons.forEach(item => item.button.setAttribute(
+                        "aria-pressed", String(item.value === value)
+                    ));
+                    updateOptions();
+                    render();
+                });
+
+                buttons.push({button, value});
+                tabs.appendChild(button);
+            });
+
+            panel.querySelector(".owners-toolbar").after(tabs);
+            updateOptions();
+
+            const headers = table.closest("table").querySelectorAll("thead th");
+            headers[0].textContent = "Owner";
+            headers[1].textContent = "Pet";
+            headers[3].textContent = "Next due date";
+
+            const filters = panel.querySelector(".reminder-filters");
+            filters.prepend(filter.closest(".filter-group"));
+
+            const note = document.createElement("p");
+            note.className = "pet-reminder-note";
+            note.textContent = "Contact owners to arrange vaccination appointments.";
+            panel.appendChild(note);
+        }
+
         function setupPetReminderTabs() {
             const panel = table.closest(".owners-panel");
             panel.classList.add("pet-reminder-panel");
@@ -3989,11 +4525,10 @@ if (document.getElementById("dashboardSection")) {
             const q = search.value.trim().toLowerCase();
 
             const filtered = records.filter(r =>
-                (petContext
-                    ? (reminderTab === "active"
-                        ? ["UPCOMING", "DUE_TODAY", "OVERDUE"].includes(r.status)
-                        : ["COMPLETED", "DISCONTINUED"].includes(r.status))
-                    : (!filter.value || r.status === filter.value)) &&
+                (reminderTab === "active"
+                    ? ["UPCOMING", "DUE_TODAY", "OVERDUE"].includes(r.status)
+                    : ["COMPLETED", "DISCONTINUED"].includes(r.status)) &&
+                (petContext || !filter.value || r.status === filter.value) &&
                 [r.pet_name, r.ownerName, r.owner_id, r.vaccine_name]
                     .some(v => String(v || "").toLowerCase().includes(q))
             );
@@ -4003,7 +4538,7 @@ if (document.getElementById("dashboardSection")) {
 
                 const values = petContext
                     ? [r.vaccine_name, displayDate(r.due_date)]
-                    : [r.pet_name, r.ownerName,
+                    : [r.ownerName, r.pet_name,
                        r.vaccine_name, displayDate(r.due_date)];
 
                 values.forEach(value => {
@@ -4020,7 +4555,22 @@ if (document.getElementById("dashboardSection")) {
                 button.type = "button";
                 button.textContent = petContext ? "View record" : "View Details";
                 button.addEventListener("click", () => showDetails(r));
-                row.insertCell().appendChild(button);
+                const actions = row.insertCell();
+                actions.appendChild(button);
+
+                if (!petContext) {
+                    const viewPet = document.createElement("button");
+                    viewPet.type = "button";
+                    viewPet.textContent = "View Pet";
+                    viewPet.addEventListener("click", () => {
+                        window.location.href = "vet-pets.html?" +
+                            new URLSearchParams({
+                                ownerId: r.owner_id,
+                                petId: r.pet_id
+                            });
+                    });
+                    actions.appendChild(viewPet);
+                }
             });
 
             message.textContent = filtered.length
@@ -4105,6 +4655,7 @@ if (document.getElementById("dashboardSection")) {
                 });
 
                 if (petContext) setupPetReminderTabs();
+                else setupClinicReminderTabs();
 
                 search.disabled = false;
                 filter.disabled = false;
@@ -4382,7 +4933,50 @@ async function mountPetWorkspace() {
     backToOwner.href = ownerLink.href;
     backToOwner.textContent = "← Back to Owner";
 
-    main.prepend(breadcrumb, backToOwner);
+    const switcher = document.createElement("div");
+    switcher.className = "pet-switcher";
+
+    const switchLabel = document.createElement("label");
+    switchLabel.textContent = "Switch Pet";
+    switchLabel.htmlFor = "workspacePetSwitcher";
+
+    const switchSelect = document.createElement("select");
+    switchSelect.id = "workspacePetSwitcher";
+    switchSelect.disabled = true;
+    switchSelect.add(new Option(pet.name, petId));
+
+    switcher.append(switchLabel, switchSelect);
+    main.prepend(breadcrumb, backToOwner, switcher);
+
+    p1All("/pet-owners/" + encodeURIComponent(ownerId) + "/pets")
+        .then(rows => {
+            const active = rows.filter(p =>
+                p.clinical_status === "ACTIVE");
+
+            switchSelect.replaceChildren();
+
+            if (!active.some(p => p.id === petId)) {
+                switchSelect.add(new Option(pet.name, petId));
+            }
+
+            active.forEach(p => {
+                switchSelect.add(new Option(p.name, p.id));
+            });
+
+            switchSelect.value = petId;
+            switchSelect.disabled = switchSelect.options.length < 2;
+        })
+        .catch(() => {
+            switchLabel.textContent = "Switch Pet — unavailable";
+        });
+
+    switchSelect.addEventListener("change", () => {
+        location.href = page + "?" +
+            new URLSearchParams({
+                ownerId,
+                petId: switchSelect.value
+            });
+    });
 
     if (page === "vet-pets.html") return;
 

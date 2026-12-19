@@ -4,9 +4,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Pawthy | Health Observations</title>
-    <link rel="stylesheet" href="css/vet.css?v=sprint4-header-actions1">
+    <link rel="stylesheet" href="css/vet.css?v=sprint4-final-logo">
     <link rel="icon" type="image/png" href="assets/pawthy-logo.png">
-    <script src="js/vet.js?v=sprint4-header-actions1" defer></script>
+    <script src="js/vet.js?v=sprint4-analytics3" defer></script>
 </head>
 
 <body class="vet-page">
@@ -81,6 +81,36 @@
                 </button>
 
             </div>
+
+
+            <p id="analyticsDateRange" role="status"></p>
+            <section id="observationAnalytics" class="observation-analytics" hidden>
+
+                <article class="analytics-card">
+                    <h3>Symptom Frequency</h3>
+                    <p>Distinct days with reported symptom</p>
+                    <div id="symptomFrequencyChart" role="status">
+                        Loading statistics...
+                    </div>
+                </article>
+
+                <article class="analytics-card">
+                    <h3>Weekly Symptom Distribution</h3>
+                    <p>Reported symptoms grouped by week</p>
+
+                    <label for="analyticsSymptom">Select symptom</label>
+                    <select id="analyticsSymptom">
+                        <option value="">All symptoms</option>
+                    </select>
+
+                    <div id="symptomTimelineChart" role="status">
+                        Loading statistics...
+                    </div>
+                </article>
+
+            </section>
+
+            <h2 class="observation-history-title">Observation History</h2>
 
             <p id="observationsMessage" role="status">
                 Loading health observations...
