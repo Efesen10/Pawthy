@@ -43,6 +43,13 @@ function saveObservationDraft() {
   };
 
   sessionStorage.setItem(draftKey, JSON.stringify(draft));
+  const cancelBtn = document.getElementById("obs-cancel-edit-btn");
+
+cancelBtn.textContent = editingObservationId
+  ? "Cancel Edit"
+  : "Discard Draft";
+
+cancelBtn.classList.remove("hidden");
 }
 
 function clearObservationDraft() {
@@ -85,8 +92,11 @@ async function restoreObservationDraft() {
       document.getElementById("obs-submit-btn").textContent =
         "Save Entry";
 
-      document.getElementById("obs-cancel-edit-btn")
-        .classList.add("hidden");
+   document.getElementById("obs-cancel-edit-btn")
+  .classList.remove("hidden");
+
+document.getElementById("obs-cancel-edit-btn").textContent =
+  "Discard Draft";
 
       document.getElementById("obs-form-title").textContent =
         "Log Daily Health Observation";
@@ -96,7 +106,7 @@ async function restoreObservationDraft() {
       draft.observedAt;
 
     await loadAllSelectedPetData();
-    await loadAllSelectedPetData();
+    
 
 document.querySelector('[data-tab="tab-journal"]')?.click();
 
@@ -317,7 +327,27 @@ function renderPetPills() {
   });
 }
 
-document.getElementById("include-archived-toggle").addEventListener("change", loadPets);
+document.getElementById("include-archived-toggle")
+  .addEventListener("change", async (e) => {
+    if (!e.target.checked && selectedPet?.archived_by_owner) {
+      if (draftKey && sessionStorage.getItem(draftKey)) {
+        const confirmed = window.confirm(
+          "You have an unsaved health entry. Discard this draft?"
+        );
+
+        if (!confirmed) {
+          e.target.checked = true;
+          return;
+        }
+
+        clearObservationDraft();
+      }
+
+      resetObservationForm();
+    }
+
+    await loadPets();
+  });
 
 async function loadAllSelectedPetData() {
   if (!selectedPet) return;
@@ -376,11 +406,24 @@ function renderPetProfile() {
 document.getElementById("toggle-archive-btn").addEventListener("click", async () => {
   if (!selectedPet) return;
   const isArchived = selectedPet.archived_by_owner;
+  const willHidePet =
+  !isArchived &&
+  !document.getElementById("include-archived-toggle").checked;
+
+if (willHidePet && draftKey && sessionStorage.getItem(draftKey)) {
+  if (!window.confirm("Archive this pet and discard its unsaved draft?")) {
+    return;
+  }
+}
   try {
     await apiFetch(`/pets/${selectedPet.id}/archive`, {
       method: "PATCH",
       body: { archived: !isArchived },
     });
+    if (willHidePet) {
+  clearObservationDraft();
+  resetObservationForm();
+}
     showAlert(isArchived ? "Pet restored." : "Pet archived.", "success");
     await loadPets();
   } catch (err) {
@@ -410,9 +453,9 @@ async function loadSymptoms() {
       .map(([category, items]) => {
         const safeCat = escapeHtml(category);
         return `
-        <div class="symptom-category">
-          <h4>${escapeHtml(category.replaceAll("_", " "))}</h4>
-          <div class="symptom-options">
+        <details class="symptom-category" open>
+  <summary>${escapeHtml(category.replaceAll("_", " "))}</summary>
+  <div class="symptom-options">
             ${items
               .map((s) => {
                 const safeCode = escapeHtml(s.code);
@@ -432,9 +475,9 @@ async function loadSymptoms() {
                   </div>
                 `;
               })
-              .join("")}
+                       .join("")}
           </div>
-        </div>
+        </details>
       `;
       })
       .join("");
@@ -539,6 +582,7 @@ function populateObservationForEdit(obs) {
       );
       if (cb) {
         cb.checked = true;
+        cb.closest("details")?.setAttribute("open", "");
         cb.dispatchEvent(new Event("change"));
         if (cb.dataset.isOther === "true" && item.custom_description) {
           const inp = document.querySelector(
@@ -599,6 +643,15 @@ document.getElementById("observation-form").addEventListener("submit", async (e)
     showAlert("Please select a symptom, check 'Normal / No Concerns', or enter a note.");
     return;
   }
+  if (!rawDate || Number.isNaN(new Date(rawDate).getTime())) {
+  showAlert("Please select a valid date and time.");
+  return;
+}
+
+if (new Date(rawDate).getTime() > Date.now()) {
+  showAlert("Observation time cannot be in the future.");
+  return;
+}
 
   const isoObservedAt = toIsoWithLocalOffset(rawDate);
   const payload = {
@@ -631,23 +684,275 @@ clearObservationDraft();
 resetObservationForm();
 await loadObservations();
   } catch (err) {
-    showAlert(err?.detail || err?.errors?.[0]?.message || "Could not save observation.");
+    showAlert(
+  err?.errors?.[0]?.message ||
+  err?.detail ||
+  "Could not save observation."
+);
   }
 });
+function getLocalDateKey(value) {
+  const date = new Date(value);
 
+  if (Number.isNaN(date.getTime())) return null;
+
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+
+  return `${year}-${month}-${day}`;
+}
+
+function renderHealthAnalytics(items) {
+  const period = Number(
+    document.getElementById("analytics-period").value
+  ) || 7;
+
+  const days = new Map();
+  const today = new Date();
+
+  for (let i = period - 1; i >= 0; i--) {
+    const date = new Date(today);
+    date.setDate(today.getDate() - i);
+
+    days.set(getLocalDateKey(date), {
+      logged: false,
+      normal: false,
+      concern: false,
+      symptoms: new Set(),
+    });
+  }
+
+  items.forEach((obs) => {
+    const dateKey = getLocalDateKey(obs.observed_at);
+    const day = days.get(dateKey);
+
+    if (!day) return;
+
+    day.logged = true;
+
+    if (obs.normal_no_concerns) {
+      day.normal = true;
+    }
+
+    const symptoms = obs.observations || [];
+
+    if (symptoms.length > 0) {
+      day.concern = true;
+
+      symptoms.forEach((symptom) => {
+        if (symptom.symptom_code) {
+          day.symptoms.add(symptom.symptom_code);
+        }
+      });
+    }
+  });
+
+  const dailyData = Array.from(days.values());
+
+  const loggedDays = dailyData.filter(
+    (day) => day.logged
+  ).length;
+
+  const normalDays = dailyData.filter(
+    (day) => day.normal && !day.concern
+  ).length;
+
+  const concernDays = dailyData.filter(
+    (day) => day.concern
+  ).length;
+
+  const noDataDays = period - loggedDays;
+
+  document.getElementById("stat-logged-days").textContent =
+    loggedDays;
+
+  document.getElementById("stat-normal-days").textContent =
+    normalDays;
+
+  document.getElementById("stat-concern-days").textContent =
+    concernDays;
+
+  document.getElementById("stat-no-data-days").textContent =
+    noDataDays;
+    const symptomCounts = new Map();
+
+days.forEach((day) => {
+  day.symptoms.forEach((code) => {
+    symptomCounts.set(
+      code,
+      (symptomCounts.get(code) || 0) + 1
+    );
+  });
+});
+
+const frequencyEl = document.getElementById(
+  "symptom-frequency"
+);
+
+const sortedSymptoms = Array.from(
+  symptomCounts.entries()
+).sort((a, b) => b[1] - a[1]);
+
+if (sortedSymptoms.length === 0) {
+  frequencyEl.innerHTML = `
+    <p>No symptoms reported in this period.</p>
+  `;
+} else {
+  frequencyEl.innerHTML = sortedSymptoms
+    .map(([code, count]) => {
+      const label = code
+        .replaceAll("_", " ")
+        .toLowerCase()
+        .replace(/^./, (char) => char.toUpperCase());
+
+      const percentage = (count / period) * 100;
+
+      return `
+        <div class="symptom-frequency-item">
+          <div class="symptom-frequency-header">
+            <span>${escapeHtml(label)}</span>
+            <strong>
+              ${count} ${count === 1 ? "day" : "days"}
+            </strong>
+          </div>
+
+          <div class="symptom-frequency-track">
+            <div class="symptom-frequency-bar"
+                 style="width:${percentage}%;">
+            </div>
+          </div>
+        </div>
+      `;
+    })
+    .join("");
+}
+    const trendEl = document.getElementById("observation-trend");
+
+trendEl.innerHTML = `
+  <div class="health-trend-grid">
+    ${Array.from(days.entries()).map(([date, day]) => {
+      let status = "no-data";
+      let label = "No data";
+
+      if (day.concern) {
+        status = "concern";
+        label = "Concerns";
+      } else if (day.normal) {
+        status = "normal";
+        label = "Normal";
+      } else if (day.logged) {
+        status = "notes";
+        label = "Notes only";
+      }
+
+      const dateLabel = new Date(
+        date + "T00:00:00"
+      ).toLocaleDateString("en-GB", {
+        day: "numeric",
+        month: "short",
+      });
+
+      return `
+        <div class="health-trend-day"
+             title="${escapeHtml(dateLabel + ": " + label)}">
+          <div class="trend-indicator trend-${status}"
+               role="img"
+               aria-label="${escapeHtml(dateLabel + ": " + label)}">
+          </div>
+          <span>${escapeHtml(dateLabel)}</span>
+        </div>
+      `;
+    }).join("")}
+  </div>
+
+  <div class="health-trend-legend">
+    <span><i class="trend-normal"></i> Normal</span>
+    <span><i class="trend-concern"></i> Concerns</span>
+    <span><i class="trend-notes"></i> Notes only</span>
+    <span><i class="trend-no-data"></i> No data</span>
+  </div>
+`;
+}
+document.getElementById("analytics-period")
+  .addEventListener("change", async () => {
+    if (!selectedPet) return;
+
+    await loadObservations();
+  });
+function filterObservationHistory(items) {
+  const period = document.getElementById("history-period").value;
+
+  const sorted = [...items].sort(
+    (a, b) => new Date(b.observed_at) - new Date(a.observed_at)
+  );
+
+  if (period === "all") return sorted;
+
+  let startDate;
+  let endDate;
+
+  if (period === "custom") {
+    startDate = document.getElementById("history-start-date").value;
+    endDate = document.getElementById("history-end-date").value;
+
+    if (!startDate || !endDate) return null;
+    if (startDate > endDate) return null;
+  } else {
+    const today = new Date();
+    const start = new Date(today);
+
+    start.setDate(today.getDate() - Number(period) + 1);
+
+    startDate = getLocalDateKey(start);
+    endDate = getLocalDateKey(today);
+  }
+
+  return sorted.filter((obs) => {
+    const date = getLocalDateKey(obs.observed_at);
+
+    return date && date >= startDate && date <= endDate;
+  });
+}
+
+document.getElementById("history-period")
+  .addEventListener("change", async (e) => {
+    document.getElementById("history-custom-range")
+      .classList.toggle("hidden", e.target.value !== "custom");
+
+    if (selectedPet) await loadObservations();
+  });
+
+["history-start-date", "history-end-date"].forEach((id) => {
+  document.getElementById(id).addEventListener("change", async () => {
+    if (selectedPet) await loadObservations();
+  });
+});
 async function loadObservations() {
   const listEl = document.getElementById("observations-list");
   try {
     const petId = selectedPet.id;
     const items = await allItems(`/pets/${petId}/observations`);
     if (selectedPet?.id !== petId) return;
+   renderHealthAnalytics(items);
 
-    if (items.length === 0) {
-      listEl.innerHTML = emptyStateHtml("No health observations logged yet.");
-      return;
-    }
+const filteredItems = filterObservationHistory(items);
 
-    listEl.innerHTML = items
+if (filteredItems === null) {
+  listEl.innerHTML = emptyStateHtml(
+    "Please select a valid start and end date."
+  );
+  return;
+}
+
+if (filteredItems.length === 0) {
+  listEl.innerHTML = emptyStateHtml(
+    "No health observations found for this period."
+  );
+  return;
+}
+
+listEl.innerHTML = filteredItems
       .map((obs) => {
         const tags = obs.normal_no_concerns
           ? `<span class="badge badge-success">Normal / No Concerns</span>`
@@ -682,23 +987,36 @@ async function loadObservations() {
         if (target) populateObservationForEdit(target);
       });
     });
+listEl.querySelectorAll(".del-obs-btn").forEach((btn) => {
+  btn.addEventListener("click", async () => {
 
-    listEl.querySelectorAll(".del-obs-btn").forEach((btn) => {
-      btn.addEventListener("click", async () => {
-        try {
-          await apiFetch(`/pets/${selectedPet.id}/observations/${btn.dataset.obsId}`, {
-            method: "DELETE",
-          });
-          if (String(editingObservationId) === btn.dataset.obsId) {
-            resetObservationForm();
-          }
-          showAlert("Observation entry deleted.", "success");
-          await loadObservations();
-        } catch (err) {
-          showAlert(err?.detail || "Could not delete entry.");
+    const confirmed = window.confirm(
+      "Are you sure you want to delete this health observation? This action cannot be undone."
+    );
+
+    if (!confirmed) return;
+
+    try {
+      await apiFetch(
+        `/pets/${selectedPet.id}/observations/${btn.dataset.obsId}`,
+        {
+          method: "DELETE",
         }
-      });
-    });
+      );
+
+      if (String(editingObservationId) === btn.dataset.obsId) {
+        clearObservationDraft();
+        resetObservationForm();
+      }
+
+      showAlert("Observation entry deleted.", "success");
+      await loadObservations();
+
+    } catch (err) {
+      showAlert(err?.detail || "Could not delete entry.");
+    }
+  });
+});
   } catch (err) {
     listEl.innerHTML = errorStateHtml(
       err?.detail || "Failed to load health observations from server."
@@ -839,3 +1157,138 @@ for (const formId of ["personal-details-form", "photo-upload-form"]) {
 setDefaultObservedAt();
 await Promise.all([loadSymptoms(), loadPets()]);
 await restoreObservationDraft();
+// First Login Owner Tutorial
+
+const tourKey = ownerId
+  ? `pawthy_owner_tour_${ownerId}`
+  : null;
+
+const tourDialog = document.getElementById("owner-tour-dialog");
+
+const tourSteps = [
+  {
+    title: "My Pets",
+    description:
+      "Welcome to Pawthy! Select your pets and view their profiles and photos.",
+    tab: "tab-profile",
+  },
+  {
+    title: "Daily Health Log",
+    description:
+      "Record daily symptoms, add notes and review your pet's health history and trends.",
+    tab: "tab-journal",
+  },
+  {
+    title: "Medical Records",
+    description:
+      "View your pet's medical records shared by your veterinarian.",
+    tab: "tab-medical",
+  },
+  {
+    title: "Vaccinations & Reminders",
+    description:
+      "Follow vaccination history and upcoming vaccination reminders.",
+    tab: "tab-vaccines",
+  },
+];
+
+let currentTourStep = 0;
+let isTourReplay = false;
+let previousTourTab = null;
+
+function renderTourStep() {
+  const step = tourSteps[currentTourStep];
+
+  document.getElementById("tour-progress").textContent =
+    `Step ${currentTourStep + 1} of ${tourSteps.length}`;
+
+  document.getElementById("tour-title").textContent =
+    step.title;
+
+  document.getElementById("tour-description").textContent =
+    step.description;
+
+  document.getElementById("tour-back").disabled =
+    currentTourStep === 0;
+
+  document.getElementById("tour-next").textContent =
+    currentTourStep === tourSteps.length - 1
+      ? "Finish"
+      : "Next";
+
+  document.getElementById("tour-skip").textContent =
+    isTourReplay ? "Close" : "Skip";
+
+  document.querySelector(
+    `[data-tab="${step.tab}"]`
+  )?.click();
+}
+
+function openOwnerTour(replay = false) {
+  if (!session || tourDialog.open) return;
+
+  previousTourTab = document.querySelector(
+    ".tab-btn.active"
+  )?.dataset.tab;
+
+  isTourReplay = replay;
+  currentTourStep = 0;
+
+  renderTourStep();
+  tourDialog.showModal();
+}
+
+function finishOwnerTour(status) {
+  if (tourKey && !isTourReplay) {
+    localStorage.setItem(tourKey, status);
+  }
+
+  tourDialog.close();
+
+  if (previousTourTab) {
+    document.querySelector(
+      `[data-tab="${previousTourTab}"]`
+    )?.click();
+  }
+}
+
+document.getElementById("tour-next")
+  .addEventListener("click", () => {
+    if (currentTourStep === tourSteps.length - 1) {
+      finishOwnerTour("COMPLETED");
+    } else {
+      currentTourStep++;
+      renderTourStep();
+    }
+  });
+
+document.getElementById("tour-back")
+  .addEventListener("click", () => {
+    if (currentTourStep > 0) {
+      currentTourStep--;
+      renderTourStep();
+    }
+  });
+
+document.getElementById("tour-skip")
+  .addEventListener("click", () => {
+    finishOwnerTour("SKIPPED");
+  });
+
+document.getElementById("owner-help-btn")
+  .addEventListener("click", () => {
+    openOwnerTour(true);
+  });
+
+tourDialog.addEventListener("cancel", (e) => {
+  e.preventDefault();
+  finishOwnerTour("SKIPPED");
+});
+
+if (
+  session &&
+  tourKey &&
+  localStorage.getItem(tourKey) === "NOT_STARTED"
+) {
+  openOwnerTour();
+}
