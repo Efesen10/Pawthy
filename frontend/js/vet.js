@@ -3707,7 +3707,7 @@ if (observationsTable) {
         timelineChart.appendChild(bars);
     }
 
-    async function loadObservationAnalytics(pet, filters, generation) {
+    async function loadObservationAnalytics(pet, filters, generation, observations) {
         if (!analytics) return;
 
         analytics.hidden = false;
@@ -3717,11 +3717,18 @@ if (observationsTable) {
         statistics = null;
 
         try {
-            const end = filters.to_date || p1Date(new Date());
-            const startDate = new Date(end + "T12:00:00Z");
-            startDate.setUTCDate(startDate.getUTCDate() - 29);
+            const today = p1Date(new Date());
+            const dates = observations
+                .map(item => p1Date(item.observed_at))
+                .filter(Boolean)
+                .sort();
 
-            const start = filters.from_date || startDate.toISOString().slice(0, 10);
+            const end = filters.to_date ||
+                [today, filters.from_date, dates[dates.length - 1]]
+                    .filter(Boolean).sort().pop();
+
+            const start = filters.from_date ||
+                dates[0] || end;
 
             if (start > end) {
                 throw new Error("Please select a valid statistics date range.");
@@ -3776,6 +3783,8 @@ if (observationsTable) {
 
         observationsTable.replaceChildren();
         if (analytics) analytics.hidden = true;
+        const rangeLabel = document.getElementById("analyticsDateRange");
+        if (rangeLabel) rangeLabel.textContent = "";
         statistics = null;
 
         const pet = pets.find(p => p.id === petSelect.value);
@@ -3827,8 +3836,6 @@ if (observationsTable) {
             filters.to_date = toDate.value;
         }
 
-        loadObservationAnalytics(pet, filters, currentRequest);
-
         try {
             const observations = await fetchAll(
                 `/pets/${encodeURIComponent(pet.id)}/observations`,
@@ -3836,6 +3843,10 @@ if (observationsTable) {
             );
 
             if (currentRequest !== requestId) return;
+
+            loadObservationAnalytics(
+                pet, filters, currentRequest, observations
+            );
 
             observations.forEach(observation => {
                 const row = document.createElement("tr");
