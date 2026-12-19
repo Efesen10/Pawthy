@@ -195,8 +195,43 @@ def paginate(qs, request, represent):
     return Response({"items": [represent(row) for row in result], "next_cursor": cursor})
 
 
+def weekly_ranges(start, end, periods):
+    """Yield clipped recurring opening ranges, in clinic local time."""
+    start, end = start.astimezone(CLINIC_TZ), end.astimezone(CLINIC_TZ)
+    day = start.date()
+    while day <= end.date():
+        for p in periods:
+            if p["day_of_week"] == day.isoweekday():
+                a = max(start, datetime.combine(day, time.fromisoformat(p["start_time"]), CLINIC_TZ))
+                b = min(end, datetime.combine(day, time.fromisoformat(p["end_time"]), CLINIC_TZ))
+                if a < b:
+                    yield a, b
+        if day == end.date():
+            break
+        day += timedelta(days=1)
+
+
+def within_working_hours(start, end, periods):
+    """Adjacent periods may join; a gap of any size is not working time."""
+    start, end = start.astimezone(CLINIC_TZ), end.astimezone(CLINIC_TZ)
+    # Weekly period end_time cannot be 24:00, so no continuous opening
+    # can span midnight under the current contract. Also bound large inputs.
+    if start.date() != end.date():
+        return False
+    cursor = start
+    for a, b in sorted(weekly_ranges(start, end, periods)):
+        if a > cursor:
+            return False
+        cursor = max(cursor, b)
+    return cursor >= end
+
+
 def calendar_intervals(start, end, periods, exclude=None):
-    """Sweep half-open boundaries. BUSY > explicit AVAILABLE > weekly > CLOSED."""
+    """Sweep half-open boundaries. BUSY > recurring hours > CLOSED.
+
+    AVAILABLE blocks never extend working hours (Sprint 4 PO decision).
+    Keep existing configured blocks and confirmed appointments intact.
+    """
     start, end = start.astimezone(CLINIC_TZ), end.astimezone(CLINIC_TZ)
     ranges = []
 
@@ -205,17 +240,10 @@ def calendar_intervals(start, end, periods, exclude=None):
         if a < b:
             ranges.append((a, b, priority))
 
-    day = start.date()
-    while day <= end.date():
-        for p in periods:
-            if p["day_of_week"] == day.isoweekday():
-                add(datetime.combine(day, time.fromisoformat(p["start_time"]), CLINIC_TZ),
-                    datetime.combine(day, time.fromisoformat(p["end_time"]), CLINIC_TZ), 1)
-        if day == end.date():
-            break
-        day += timedelta(days=1)
-    for block in overlap(CalendarBlock.objects.all(), start, end):
-        add(block.starts_at, block.ends_at, 3 if block.status == "BUSY" else 2)
+    for a, b in weekly_ranges(start, end, periods):
+        add(a, b, 1)
+    for block in overlap(CalendarBlock.objects.filter(status="BUSY"), start, end):
+        add(block.starts_at, block.ends_at, 3)
     appointments = Appointment.objects.filter(status="CONFIRMED")
     if exclude is not None:
         appointments = appointments.exclude(pk=exclude)
@@ -319,7 +347,7 @@ class BlockListView(VetView):
 
     @transaction.atomic
     def post(self, request):
-        schedule_row(lock=True)
+        schedule = schedule_row(lock=True)
         data = validated(BusyInput if self.legacy else BlockInput, request.data)
         start, end = data["starts_at"], data["ends_at"]
         check_range(start, end)
@@ -328,6 +356,8 @@ class BlockListView(VetView):
             data["note"] = data.pop("reason", "")
         elif overlap(CalendarBlock.objects.filter(legacy=False), start, end).exists():
             raise CalendarConflict("Explicit availability blocks overlap.")
+        if data["status"] == "AVAILABLE" and not within_working_hours(start, end, schedule.periods):
+            raise CalendarConflict("Available blocks must fit within weekly working hours.")
         return Response(block_dict(CalendarBlock.objects.create(legacy=self.legacy, **data)), status=201)
 
 
@@ -336,7 +366,7 @@ class BlockDetailView(VetView):
 
     @transaction.atomic
     def patch(self, request, block_id):
-        schedule_row(lock=True)
+        schedule = schedule_row(lock=True)
         block = get_uuid(CalendarBlock.objects.filter(legacy=self.legacy), block_id)
         data = validated(BusyInput if self.legacy else BlockInput, request.data, partial=True)
         if self.legacy and "reason" in data:
@@ -345,6 +375,11 @@ class BlockDetailView(VetView):
         check_range(start, end)
         if not self.legacy and overlap(CalendarBlock.objects.filter(legacy=False).exclude(pk=block.pk), start, end).exists():
             raise CalendarConflict("Explicit availability blocks overlap.")
+        new_status = data.get("status", block.status)
+        changed_range = (start, end, new_status) != (block.starts_at, block.ends_at, block.status)
+        if (new_status == "AVAILABLE" and changed_range
+                and not within_working_hours(start, end, schedule.periods)):
+            raise CalendarConflict("Available blocks must fit within weekly working hours.")
         for field, value in data.items():
             setattr(block, field, value)
         block.save()

@@ -1736,9 +1736,11 @@ html[data-theme="dark"] button {
     color: #555;
 }
 
-#availabilityCalendar .calendar-slot[data-status="MIXED"] {
-    background: #F2D9A6;
-    color: #624A20;
+#availabilityCalendar .calendar-segment + .calendar-segment {
+    margin-top: 4px;
+}
+#availabilityCalendar .calendar-slot:disabled {
+    cursor: default;
 }
 
 #availabilityCalendar td button:not(.calendar-slot) {

@@ -1384,7 +1384,7 @@ if (availabilityForm) {
     const endInput = document.getElementById("availabilityEnd");
     const error = document.getElementById("availabilityError");
 
-    let selectedDate = new Date();
+    let selectedDate = new Date(p1Date(new Date()) + "T12:00:00");
     let calendarView = "week";
 
     function formatDate(date) {
@@ -1404,15 +1404,15 @@ if (availabilityForm) {
         return addDays(date, -((date.getDay() + 6) % 7));
     }
 
-    function openAvailabilityModal(date, hour) {
+    function openAvailabilityModal(date, hour, window = null) {
         availabilityForm.reset();
         editingBlock = null;
         p1Field("availabilityModalTitle").textContent = "Add Time Block";
         error.textContent = "";
         dateInput.value = formatDate(date);
 
-        startInput.value = String(hour).padStart(2, "0") + ":00";
-        endInput.value = String(hour + 1).padStart(2, "0") + ":00";
+        startInput.value = window?.start || String(hour).padStart(2, "0") + ":00";
+        endInput.value = window?.end || (hour === 23 ? "23:59" : String(hour + 1).padStart(2, "0") + ":00");
 
         endInput.setCustomValidity("");
         modal.showModal();
@@ -1595,40 +1595,44 @@ if (availabilityForm) {
             days.forEach(day => {
                 const cell = row.insertCell();
 
-                const button = document.createElement("button");
-                button.type = "button";
-                button.className = "calendar-slot";
-                const start = new Date(p1Stamp(formatDate(day), String(hour).padStart(2, "0") + ":00"));
-                const end = new Date(start.getTime() + 3600000);
-                const statuses = [...new Set(data.intervals.filter(i => new Date(i.starts_at) < end && new Date(i.ends_at) > start).map(i => i.status))];
-                button.textContent = statuses.join("/") || "CLOSED";
-                button.dataset.status = statuses.length === 1
-                    ? statuses[0]
-                    : statuses.length ? "MIXED" : "CLOSED";
+                const dateKey = formatDate(day);
+                const start = p1Stamp(dateKey, String(hour).padStart(2, "0") + ":00");
+                const segments = PawthyCalendar.clipToHour(data.intervals, start);
 
+                if (!segments.length) {
+                    cell.textContent = "Unavailable data";
+                    return;
+                }
 
-                button.setAttribute(
-                    "aria-label",
-                    "Add time block on " + formatDate(day) +
-                    " at " + hour + ":00"
-                );
+                segments.forEach(segment => {
+                    const group = document.createElement("div");
+                    group.className = "calendar-segment";
+                    const button = document.createElement("button");
+                    button.type = "button";
+                    button.className = "calendar-slot";
+                    button.dataset.status = segment.status;
+                    const range = PawthyCalendar.clock(segment.start) + "–" +
+                        PawthyCalendar.displayEnd(segment.end);
+                    button.textContent = range + " " + displayLabel(segment.status);
+                    const blockWindow = PawthyCalendar.minuteWindow(segment);
+                    button.disabled = !blockWindow;
+                    button.setAttribute("aria-label", dateKey + " " + range + " " +
+                        displayLabel(segment.status) + (blockWindow ? ", add time block" : ""));
+                    button.addEventListener("click", () => openAvailabilityModal(day, hour, blockWindow));
+                    group.appendChild(button);
 
-                button.addEventListener("click", () => {
-                    openAvailabilityModal(day, hour);
-
-                    if (hour === 23) {
-                        endInput.value = "23:59";
+                    // A partial hour can still hold a valid appointment. Offer
+                    // only a minute-aligned range wholly inside AVAILABLE.
+                    const appointmentWindow = segment.status === "AVAILABLE"
+                        ? PawthyCalendar.minuteWindow(segment, 30, 10) : null;
+                    if (appointmentWindow) {
+                        p1Button(group, "Appointment", () => {
+                            window.location.href = "vet-appointments.html?" + new URLSearchParams({
+                                date: dateKey, start: appointmentWindow.start, end: appointmentWindow.end
+                            });
+                        });
                     }
-                });
-
-                cell.appendChild(button);
-
-                if (hour < 23 &&
-                    statuses.length === 1 &&
-                    statuses[0] === "AVAILABLE")
-                    p1Button(cell, "Appointment", () => {
-
-                    window.location.href = "vet-appointments.html?" + new URLSearchParams({date:formatDate(day),start:String(hour).padStart(2,"0")+":00"});
+                    cell.appendChild(group);
                 });
             });
         }
@@ -1637,13 +1641,14 @@ if (availabilityForm) {
         const events = document.createElement("div");
         data.events.forEach(item => {
             const line = document.createElement("p");
-            line.textContent = formatDate(new Date(item.starts_at)) + " " + p1Time(item.starts_at) + "–" + p1Time(item.ends_at)
-                + " " + item.status + (item.appointment ? " — " + item.appointment.owner_name : "");
+            line.textContent = p1Date(item.starts_at) + " " + p1Time(item.starts_at) + "–" + p1Date(item.ends_at) + " " + p1Time(item.ends_at)
+                + (item.kind === "AVAILABILITY_BLOCK" ? " — Configured block: " : " — ") + item.status
+                + (item.appointment ? " — " + item.appointment.owner_name : "");
             if (item.kind === "AVAILABILITY_BLOCK") {
                 const route=legacyIds.has(item.id)?"/busy-times/":"/availability/blocks/";
                 if (!legacyIds.has(item.id) && p1Date(item.starts_at)===p1Date(item.ends_at)) {
                     p1Button(line,"Edit block",()=>{
-                        openAvailabilityModal(new Date(item.starts_at),9);
+                        openAvailabilityModal(new Date(p1Date(item.starts_at) + "T12:00:00"),9);
                         editingBlock=item;
                         p1Field("availabilityModalTitle").textContent="Edit Time Block";
                         dateInput.value=p1Date(item.starts_at);
@@ -1689,7 +1694,7 @@ if (availabilityForm) {
 
     document.getElementById("todayButton")
         .addEventListener("click", () => {
-            selectedDate = new Date();
+            selectedDate = new Date(p1Date(new Date()) + "T12:00:00");
             renderCalendar();
         });
 
@@ -2081,22 +2086,23 @@ if (appointmentForm) {
 
                 const action = row.insertCell();
 
+                const slot = item.status === "AVAILABLE"
+                    ? PawthyCalendar.minuteWindow({
+                        start: Date.parse(item.starts_at),
+                        end: Date.parse(item.ends_at)
+                    }, 30, 10)
+                    : null;
+
                 if (a) {
                     p1Button(action,"View",()=>show(a));
-                } else if (item.status === "AVAILABLE" &&
-                    new Date(item.ends_at)-new Date(item.starts_at)>=600000) {
-
+                } else if (slot) {
                     p1Button(action,"Add",()=>{
                         open(null,{
                             date:p1Date(item.starts_at),
-                            start:p1Time(item.starts_at),
-                            end:p1Time(new Date(Math.min(
-                                new Date(item.starts_at).getTime()+1800000,
-                                new Date(item.ends_at).getTime()
-                            )).toISOString())
+                            start:slot.start,
+                            end:slot.end
                         });
                     });
-
                 } else {
                     action.textContent = "—";
                 }
@@ -2254,15 +2260,26 @@ if (appointmentForm) {
         finally{save.disabled=false;}
     });
     load();
-    const selectedSlot=new URLSearchParams(window.location.search);
-    if (/^\d{4}-\d{2}-\d{2}$/.test(selectedSlot.get("date")||"") && /^([01]\d|2[0-2]):[0-5]\d$/.test(selectedSlot.get("start")||"")) {
-        open().then(()=>{
-            dateInput.value=selectedSlot.get("date");
-            startInput.value=selectedSlot.get("start");
-            const [h,m]=startInput.value.split(":").map(Number);
-            const mins=h*60+m+30;
-            endInput.value=String(Math.floor(mins/60)).padStart(2,"0")+":"+String(mins%60).padStart(2,"0");
-        });
+    const selectedSlot = new URLSearchParams(window.location.search);
+    const slotDate = selectedSlot.get("date") || "";
+    const slotStart = selectedSlot.get("start") || "";
+    const slotEnd = selectedSlot.get("end") || "";
+    const clockPattern = /^([01]\d|2[0-3]):[0-5]\d$/;
+    if (/^\d{4}-\d{2}-\d{2}$/.test(slotDate) && clockPattern.test(slotStart)) {
+        const date = new Date(slotDate + "T12:00:00");
+        if (!Number.isNaN(date.getTime()) && dayKey(date) === slotDate) {
+            appointmentDay = date;
+            renderAppointmentMonth();
+            renderAppointmentSchedule();
+            let end = slotEnd;
+            if (!clockPattern.test(end)) {
+                // Backwards-compatible with links created before exact slots.
+                const [h,m] = slotStart.split(":").map(Number);
+                const mins = Math.min(h*60+m+30, 23*60+59);
+                end = String(Math.floor(mins/60)).padStart(2,"0") + ":" + String(mins%60).padStart(2,"0");
+            }
+            open(null, { date: slotDate, start: slotStart, end });
+        }
     }
 }
 // Shared Veterinarian Navigation
