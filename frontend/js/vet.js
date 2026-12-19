@@ -3600,10 +3600,183 @@ if (observationsTable) {
         field("observationDetailsModal").showModal();
     }
 
+
+    const analytics = document.getElementById("observationAnalytics");
+    const frequencyChart = document.getElementById("symptomFrequencyChart");
+    const timelineChart = document.getElementById("symptomTimelineChart");
+    const symptomSelect = document.getElementById("analyticsSymptom");
+
+    const chartColors = [
+        "#729D79", "#D6A56D", "#779CB9",
+        "#B78DA7", "#D18479", "#83B7AD",
+        "#A59AC9", "#B4B66C"
+    ];
+
+    let statistics = null;
+
+    function renderFrequency() {
+        frequencyChart.replaceChildren();
+
+        const items = statistics.symptom_frequency;
+        const total = items.reduce((sum, item) => sum + item.count, 0);
+
+        if (!total) {
+            frequencyChart.textContent = "No reported symptoms in this period.";
+            return;
+        }
+
+        let offset = 0;
+        const segments = items.map((item, index) => {
+            const start = offset;
+            offset += item.count / total * 100;
+            return `${chartColors[index % chartColors.length]} ${start}% ${offset}%`;
+        });
+
+        const donut = document.createElement("div");
+        donut.className = "symptom-donut";
+        donut.style.background = `conic-gradient(${segments.join(",")})`;
+
+        const center = document.createElement("div");
+        center.className = "symptom-donut-center";
+        center.textContent = `${total} symptom-days`;
+        donut.appendChild(center);
+
+        const legend = document.createElement("div");
+        legend.className = "analytics-legend";
+
+        items.forEach((item, index) => {
+            const line = document.createElement("div");
+            const dot = document.createElement("span");
+            dot.className = "analytics-dot";
+            dot.style.background = chartColors[index % chartColors.length];
+
+            const label = document.createElement("span");
+            label.textContent = `${item.display_name}: ${item.count}`;
+
+            line.append(dot, label);
+            legend.appendChild(line);
+        });
+
+        frequencyChart.append(donut, legend);
+    }
+
+    function renderTimeline() {
+        timelineChart.replaceChildren();
+        if (!statistics) return;
+
+        const selected = symptomSelect.value;
+        const weeks = new Map();
+
+        statistics.symptom_timeline.forEach(item => {
+            if (selected && item.symptom_code !== selected) return;
+
+            const date = new Date(item.date + "T12:00:00Z");
+            date.setUTCDate(date.getUTCDate() - (date.getUTCDay() + 6) % 7);
+            const week = date.toISOString().slice(0, 10);
+
+            weeks.set(week, (weeks.get(week) || 0) + item.reported_count);
+        });
+
+        if (!weeks.size) {
+            timelineChart.textContent = "No reported symptoms for this selection.";
+            return;
+        }
+
+        const maximum = Math.max(...weeks.values(), 1);
+        const bars = document.createElement("div");
+        bars.className = "analytics-bars";
+
+        [...weeks.entries()].sort().forEach(([week, count]) => {
+            const column = document.createElement("div");
+            column.className = "analytics-column";
+
+            const value = document.createElement("span");
+            value.textContent = count;
+
+            const bar = document.createElement("div");
+            bar.className = "analytics-bar";
+            bar.style.height = `${count / maximum * 120}px`;
+
+            const label = document.createElement("span");
+            label.textContent = week.split("-").reverse().join(".");
+
+            column.append(value, bar, label);
+            bars.appendChild(column);
+        });
+
+        timelineChart.appendChild(bars);
+    }
+
+    async function loadObservationAnalytics(pet, filters, generation) {
+        if (!analytics) return;
+
+        analytics.hidden = false;
+        frequencyChart.textContent = "Loading statistics...";
+        timelineChart.textContent = "Loading statistics...";
+        symptomSelect.disabled = true;
+        statistics = null;
+
+        try {
+            const end = filters.to_date || p1Date(new Date());
+            const startDate = new Date(end + "T12:00:00Z");
+            startDate.setUTCDate(startDate.getUTCDate() - 29);
+
+            const start = filters.from_date || startDate.toISOString().slice(0, 10);
+
+            if (start > end) {
+                throw new Error("Please select a valid statistics date range.");
+            }
+
+
+            const rangeLabel = document.getElementById("analyticsDateRange");
+            rangeLabel.textContent =
+                "Statistics period: " +
+                start.split("-").reverse().join(".") +
+                " – " +
+                end.split("-").reverse().join(".") +
+                ". Unrecorded days are unknown.";
+
+            const params = new URLSearchParams({
+                from_date: start,
+                to_date: end
+            });
+
+            const data = await apiRequest(
+                `/pets/${encodeURIComponent(pet.id)}/observation-statistics?${params}`
+            );
+
+            if (generation !== requestId) return;
+
+            statistics = data;
+
+            symptomSelect.replaceChildren(new Option("All symptoms", ""));
+
+            data.symptom_frequency.forEach(item => {
+                symptomSelect.add(new Option(item.display_name, item.symptom_code));
+            });
+
+            symptomSelect.disabled = !data.symptom_frequency.length;
+
+            renderFrequency();
+            renderTimeline();
+
+        } catch (error) {
+            if (generation !== requestId) return;
+
+            statistics = null;
+            frequencyChart.textContent = error.message || "Unable to load statistics.";
+            timelineChart.textContent = "Statistics unavailable.";
+        }
+    }
+
+    symptomSelect?.addEventListener("change", renderTimeline);
+
     async function loadObservations() {
         const currentRequest = ++requestId;
 
         observationsTable.replaceChildren();
+        if (analytics) analytics.hidden = true;
+        statistics = null;
 
         const pet = pets.find(p => p.id === petSelect.value);
 
@@ -3653,6 +3826,8 @@ if (observationsTable) {
         if (toDate.value) {
             filters.to_date = toDate.value;
         }
+
+        loadObservationAnalytics(pet, filters, currentRequest);
 
         try {
             const observations = await fetchAll(

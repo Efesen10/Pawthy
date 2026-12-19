@@ -3589,3 +3589,135 @@ html[data-theme="dark"] .pet-workspace-back {
         overflow-x: auto;
     }
 }
+
+
+/* Sprint 4 - Observation analytics */
+
+.observation-analytics[hidden] {
+    display: none !important;
+}
+
+.observation-analytics {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px;
+    margin: 24px 0;
+}
+
+.analytics-card {
+    min-width: 0;
+    padding: 20px;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    background: var(--white);
+    color: var(--text);
+}
+
+.analytics-card h3 {
+    font-size: 18px;
+    margin: 0 0 8px;
+}
+
+.analytics-card p {
+    font-size: 13px;
+    color: var(--muted);
+    margin-bottom: 18px;
+}
+
+.symptom-donut {
+    width: 180px;
+    height: 180px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    margin: 20px auto;
+}
+
+.symptom-donut-center {
+    width: 122px;
+    height: 122px;
+    border-radius: 50%;
+    background: var(--white);
+    color: var(--text);
+    display: grid;
+    place-items: center;
+    text-align: center;
+    font-size: 15px;
+    font-weight: 600;
+}
+
+.analytics-legend {
+    display: grid;
+    gap: 10px;
+    margin-top: 20px;
+}
+
+.analytics-legend > div {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    font-size: 13px;
+}
+
+.analytics-dot {
+    width: 11px;
+    height: 11px;
+    border-radius: 50%;
+    flex-shrink: 0;
+}
+
+.analytics-card select {
+    width: 100%;
+    padding: 10px;
+    margin: 8px 0 18px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--white);
+    color: var(--text);
+}
+
+.analytics-bars {
+    display: flex;
+    align-items: flex-end;
+    gap: 14px;
+    min-height: 190px;
+    overflow-x: auto;
+    padding: 12px 4px;
+}
+
+.analytics-column {
+    display: flex;
+    flex: 1 0 76px;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    font-size: 11px;
+}
+
+.analytics-bar {
+    width: 36px;
+    border-radius: 6px 6px 0 0;
+    background: #729D79;
+}
+
+html[data-theme="dark"] .analytics-bar {
+    background: #A4C9AD;
+}
+
+.observation-history-title {
+    font-size: 20px;
+    margin: 24px 0 14px;
+}
+
+#analyticsDateRange {
+    color: var(--muted);
+    font-size: 13px;
+    margin-top: 18px;
+}
+
+@media (max-width: 1100px) {
+    .observation-analytics {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
