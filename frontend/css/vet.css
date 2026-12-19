@@ -3100,3 +3100,75 @@ html[data-theme="dark"] .vet-dashboard-link {
         flex-wrap: wrap;
     }
 }
+
+
+/* Sprint 4 - Final clinical details */
+
+#clinicalDetailsModal .clinical-pet-name {
+    color: var(--muted);
+    margin: 0 0 16px;
+}
+
+#clinicalDetailsModal .clinical-summary {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+    padding: 18px;
+    border-radius: 12px;
+    background: #DDECE2;
+    color: #064B39;
+    margin-bottom: 20px;
+}
+
+#clinicalDetailsModal .clinical-summary label {
+    color: inherit;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+#clinicalDetailsModal .clinical-summary p {
+    color: inherit;
+    font-weight: 600;
+    margin: 6px 0 0;
+    overflow-wrap: anywhere;
+}
+
+#clinicalDetailsModal .clinical-information {
+    display: grid;
+    gap: 16px;
+}
+
+#clinicalDetailsModal .clinical-information section {
+    padding: 0 0 12px;
+    border-bottom: 1px solid var(--border);
+}
+
+#clinicalDetailsModal .clinical-information label {
+    font-weight: 600;
+    color: var(--primary);
+}
+
+#clinicalDetailsModal .clinical-information p {
+    margin: 6px 0 0;
+    color: var(--text);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+#clinicalDetailsModal #closeClinicalDetails {
+    background: var(--white);
+    color: var(--primary);
+    border: 1px solid var(--border);
+}
+
+html[data-theme="dark"] #clinicalDetailsModal .clinical-summary {
+    background: #304D40;
+    color: #E8F0EA;
+}
+
+@media (max-width: 600px) {
+    #clinicalDetailsModal .clinical-summary {
+        grid-template-columns: 1fr;
+        gap: 12px;
+    }
+}
