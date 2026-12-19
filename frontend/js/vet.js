@@ -179,10 +179,21 @@ async function apiRequest(path, options = {}) {
     });
 
     if (response.status === 401) {
+        const data = await response.json().catch(() => null);
+        const hadToken = Boolean(sessionStorage.getItem("pawthy_token"));
+
         sessionStorage.removeItem("pawthy_token");
         sessionStorage.removeItem("pawthy_role");
-        window.location.replace("login.html");
-        throw new Error("Session expired.");
+        sessionStorage.removeItem("pawthy_user");
+
+        const message = data?.detail === "Token expired."
+            ? "Your session has expired. Please log in again."
+            : "Your session is no longer valid. Please log in again.";
+
+        if (hadToken) alert(message);
+
+        window.location.replace("vet-login.html");
+        throw new Error(message);
     }
 
     const data = response.status === 204
