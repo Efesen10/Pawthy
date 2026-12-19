@@ -3721,3 +3721,8 @@ html[data-theme="dark"] .analytics-bar {
         grid-template-columns: minmax(0, 1fr);
     }
 }
+
+/* Sprint 4 - Sidebar logo contrast */
+.vet-page .sidebar .sidebar-brand img.pawthy-logo {
+    filter: brightness(0) invert(1);
+}
