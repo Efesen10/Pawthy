@@ -640,3 +640,343 @@ body.dark .pawthy-logo {
   margin: 0;
   font-size: 0.88rem;
 }
+/* ========================================
+   HEALTH DIARY - ANALYTICS & HISTORY
+   ======================================== */
+
+.health-history-column {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+
+.health-section-title {
+  color: var(--primary);
+  margin-bottom: 16px;
+  font-size: 1.15rem;
+}
+
+.health-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 16px 0;
+}
+
+.health-stat {
+  background: var(--mint);
+  border-radius: 12px;
+  padding: 16px 10px;
+  text-align: center;
+}
+
+.health-stat span {
+  display: block;
+  font-size: 1.8rem;
+  font-weight: 700;
+  color: var(--primary);
+}
+
+.health-stat p {
+  margin: 6px 0 0;
+  font-size: 0.85rem;
+  color: var(--primary);
+}
+
+.health-analytics-section {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--muted);
+}
+
+.health-analytics-section h4 {
+  color: var(--primary);
+  font-size: 0.95rem;
+  margin-bottom: 12px;
+}
+
+#observation-trend,
+#symptom-frequency {
+  min-width: 0;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+#history-custom-range:not(.hidden) {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+#observations-list {
+  margin-top: 16px;
+}
+
+/* Responsive Health Diary */
+
+@media (max-width: 600px) {
+  .health-history-column {
+    gap: 14px;
+  }
+
+  .health-stats-grid {
+    gap: 8px;
+  }
+
+  .health-stat {
+    padding: 12px 8px;
+  }
+
+  .health-stat span {
+    font-size: 1.5rem;
+  }
+
+  #history-custom-range:not(.hidden) {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Observation Trend */
+
+.health-trend-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 12px 6px;
+  margin: 14px 0;
+}
+
+.health-trend-day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+}
+
+.health-trend-day span {
+  font-size: 0.7rem;
+  color: var(--muted);
+  text-align: center;
+}
+
+.trend-indicator {
+  width: 100%;
+  max-width: 34px;
+  aspect-ratio: 1;
+  border-radius: 7px;
+}
+
+.trend-normal {
+  background: #65a98a;
+}
+
+.trend-concern {
+  background: #dda34c;
+}
+
+.trend-notes {
+  background: #7799c5;
+}
+
+.trend-no-data {
+  background: #a3a3a3;
+  opacity: 0.45;
+}
+
+.health-trend-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  margin-top: 12px;
+}
+
+.health-trend-legend span {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+.health-trend-legend i {
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  border-radius: 3px;
+}
+
+@media (max-width: 600px) {
+  .health-trend-grid {
+    gap: 8px 4px;
+  }
+
+  .trend-indicator {
+    max-width: 26px;
+  }
+
+  .health-trend-day span {
+    font-size: 0.65rem;
+  }
+}
+/* Symptom Frequency */
+
+.symptom-frequency-item {
+  margin-bottom: 16px;
+}
+
+.symptom-frequency-item:last-child {
+  margin-bottom: 0;
+}
+
+.symptom-frequency-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 7px;
+  font-size: 0.85rem;
+}
+
+.symptom-frequency-header span {
+  color: var(--primary);
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.symptom-frequency-header strong {
+  color: var(--primary);
+  white-space: nowrap;
+}
+
+.symptom-frequency-track {
+  width: 100%;
+  height: 10px;
+  background: var(--mint);
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.symptom-frequency-bar {
+  height: 100%;
+  background: #39876d;
+  border-radius: 10px;
+  transition: width 0.3s ease;
+}
+/* Health Log UI Improvements */
+
+.symptom-category summary {
+  color: var(--primary);
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+  text-transform: uppercase;
+}
+
+.symptom-category[open] summary {
+  margin-bottom: 12px;
+}
+
+#tab-journal .symptom-check {
+  gap: 8px !important;
+  padding: 6px 0;
+  align-items: flex-start;
+}
+
+#observation-form input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  accent-color: var(--primary);
+}
+
+#observation-form textarea {
+  resize: vertical;
+  min-height: 80px;
+}
+
+#tab-journal .card {
+  min-width: 0;
+}
+
+#observations-list .record-header {
+  flex-wrap: wrap;
+}
+
+#observations-list .record-item {
+  overflow-wrap: anywhere;
+}
+
+#observations-list .badge {
+  white-space: normal;
+}
+
+@media (max-width: 600px) {
+  #tab-journal .symptom-options {
+    grid-template-columns: 1fr;
+  }
+
+  #obs-submit-btn,
+  #obs-cancel-edit-btn {
+    flex: 1;
+  }
+
+  #tab-journal input,
+  #tab-journal textarea,
+  #tab-journal select {
+    max-width: 100%;
+  }
+}
+/* First Login Tutorial */
+
+#owner-tour-dialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(480px, 92vw);
+  max-height: 90vh;
+  overflow-y: auto;
+  padding: 28px;
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow);
+}
+
+#owner-tour-dialog::backdrop {
+  background: rgba(0, 0, 0, 0.55);
+}
+
+#tour-progress {
+  color: var(--muted);
+  font-size: 0.85rem;
+  margin-bottom: 12px;
+}
+
+#tour-title {
+  color: var(--primary);
+  margin-bottom: 14px;
+  font-size: 1.5rem;
+}
+
+#tour-description {
+  line-height: 1.7;
+  margin-bottom: 24px;
+}
+
+.tour-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+@media (max-width: 600px) {
+  #owner-tour-dialog {
+    padding: 20px;
+  }
+
+  .tour-actions button {
+    flex: 1;
+  }
+}
