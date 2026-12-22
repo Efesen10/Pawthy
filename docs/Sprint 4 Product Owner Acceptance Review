@@ -1,0 +1,226 @@
+# Pawthy — Sprint 4 Product Owner Acceptance Review
+
+**Project:** Pawthy — Pet Health Portal | SENG 321, Team 10  
+**Prepared by:** Deniz Alagöz — Product Owner / Requirements Engineer  
+**Review dates:** 20 and 22 December 2026  
+**Checkpoint:** Initial Sprint 4 work targeted for 20 December, no later than 21 December  
+**Tested build:** `develop`, commit [13de3e9](https://github.com/HUARGE/Pawthy/commit/13de3e92ca45f06f907f6420559a5483502b29d1) (merge of PR #80)  
+**Review decision:** **CHANGES REQUIRED — acceptance of the integrated build is withheld.**  
+**Document status:** PO manual acceptance record; not the final independent QA report or a claim of full regression coverage.
+
+## 1. Executive decision
+
+The integrated build demonstrates substantial progress in veterinarian navigation, appointment interval validation, clinical and vaccination workflows, and health diary analytics. Those improvements are acknowledged below. They do not establish acceptance of the full product or of the previously communicated UI/UX and owner-facing requirements.
+
+**Several previously reported high-priority defects remain reproducible after the initial Sprint 4 checkpoint:** owners cannot access active vaccination reminders, their appointments are not loaded, and no authenticated navigation path to clinic availability is provided. The first two failures have direct browser Network evidence and a matching source-code omission. Other findings include missing owner reminder history, long-text overflow, visible internal priority labels, inconsistent presentation, and incomplete adoption of the design handoff. A reported authentication/session issue also prevented completion of the new-account tutorial retest.
+
+The PO therefore does **not** approve the integrated build for final acceptance or recommend closing the affected work packages as Done. The results are not an assertion that no implementation took place, nor a determination of individual contributors' effort. The acceptance decision is based on observable behavior, not on the number of commits, the existence of merged pull requests, or verbal completion reports.
+
+### Required team response
+
+1. Repair the owner-facing release blockers, validate successful sign-in after password change, and provide evidence tied to the repaired commit.
+2. Reconcile each unresolved finding with its previously documented acceptance criterion and GitHub issue. Where a design or scope decision has changed, record the agreed change explicitly with PO review rather than silently omitting it.
+3. Submit a focused UI/UX correction pass consistent with the existing design handoff. The PO should not be required to redraw unchanged, already specified requirements to obtain fixes.
+4. Retest the relevant scenarios on one integrated version, including both roles and negative authorization cases. Attach actual results. Report any remaining dependency or incomplete criterion as such.
+5. Obtain a new PO acceptance decision before presenting the project as fully complete.
+
+## 2. Requirements and handoff already supplied
+
+| Baseline artifact | Date | Purpose |
+| --- | --- | --- |
+| Final Sprint 2 SRS and approved user stories | Sprint 2 | Functional requirements, role permissions and behavior; refer to canonical team copy. |
+| Pawthy_Master_Bug_Report.md, v1.1 | 15–16 Dec | 24 tracked findings, reproduction steps, expected behavior, priorities and acceptance criteria. |
+| Pawthy_Sprint4_Proposed_Task_Allocation.md | 16 Dec | Proposed QA-related packages and responsibility mapping; explicitly not the final individual assignment. |
+| Pawthy_Sprint4_Technical_Action_Plan.md | 17 Dec | Technical review, API integration gaps, implementation sequencing and verification gates. |
+| Pawthy_Sprint4_Final_Scope_and_Acceptance_Criteria.txt | 17 Dec | Consolidated product scope, approved PO decisions and testable acceptance criteria (S4-01–S4-16). |
+| [Figma handoff — Pawthy QA & UI/UX Improvement](https://www.figma.com/design/C4DZKxnmPSF7D4CARQjhJ9/pawthy-qa-n-uiux-improv?node-id=10-9) | Prior to checkpoint | Six design references covering veterinarian navigation, health diary, clinical record details, reminders, scheduling and owner dashboard. |
+
+The PO reports that the written requirements, QA findings and design references were also communicated to the team through discussions and an approximately seven-minute recorded walkthrough. This is a record of the PO's reported handoff effort, not an independently verified attendance, acknowledgment or PR review log. The above documents are the concrete reference for review. Exact first-week individual assignments were not available in this review; the Scrum Master should reconcile due dates and ownership with the actual checkpoint list.
+
+The Figma handoff is a design reference, not a demand for pixel-identical reproduction or a replacement for functional acceptance criteria. Where implementation differs materially from the agreed direction, the contributor should demonstrate that the requirements are still satisfied or obtain a recorded PO decision. A new mockup is not necessary to communicate a previously documented defect or straightforward consistency requirement.
+
+## 3. Test method and limitations
+
+- Local Windows development environment; Microsoft Edge; SQLite database reset after a backup, seeded synthetic owner/veterinarian accounts and pets, then additional test records created.
+- Manual functional and visual checks performed by the Product Owner on 20 and 22 December; screenshots and browser Fetch/XHR observations retained.
+- Appointment tests used a weekday 09:00–17:00 schedule, a 13:00–14:00 blocked interval and non-hour-aligned bookings. Test scenarios continued with a new future date on 22 December.
+- Backend/API source inspected read-only at the tested commit for the owner loading issue. This is not an independent full security or database audit.
+- Sıla's separate [QA report](https://github.com/HUARGE/Pawthy/blob/develop/docs/sprint4-test-report.md) records 223 Django tests on an earlier acceptance branch and five Playwright tests on an earlier integration branch. The manual findings here do not invalidate those specific test results; they identify scenarios that remain unaccepted. Latest independent final QA evidence is not asserted in this report.
+- A read-only GitHub comparison on 22 December showed `develop` two commits ahead of the tested revision, with the reported changed file `e2e/test_sprint4_e2e.py` only. No later build was executed in this manual session. The finding status below applies to the pinned tested revision unless a fresh retest establishes otherwise.
+- The final week carryovers (e.g., photo/notes persistence, lifecycle and soft-delete/restore) remain in Sprint 4 scope. They are not automatically classified as overdue at the first checkpoint without the official assignment schedule.
+- No credentials, bearer tokens, real client information or unredacted authentication headers are included. Test screenshots are retained separately.
+
+**Status key:** PASS (sampled) = observed criteria passed in the described scenario, not full coverage. PARTIAL = improvement demonstrated but required criteria remain unmet or unverified. FAIL = observed requirement not met. BLOCKED = dependent scenario could not be executed. INVESTIGATE = reported incident needs reliable reproduction/diagnosis. NOT RETESTED = no new verdict.
+
+## 4. Release-blocking findings and required changes
+
+### R-01 — Owner vaccination reminder integration (original BUG-015; S4-03; #50, closed overlapping #65)
+
+**Status: FAIL — P1.** A vaccine due 23 December was shown on 22 December in Luna's vaccination history, yet her owner's Upcoming & Overdue Reminders panel was empty. The veterinarian's corresponding selected-pet Reminders panel showed the same vaccine and an Upcoming status. In Edge Network (Fetch/XHR), vaccination history loaded with HTTP 200; no vaccination-reminder request appeared when the owner opened the relevant tab. This reproduces the previously communicated gap.
+
+**Required:** Connect the existing reminder loader to the authorized owner workflow, scope displayed data correctly, integrate empty/loading/error states, and show a readable vaccine, pet, due date and status. Verify due in 8, 7, 1 and 0 days, overdue, no due date, linked follow-up completion, history and cross-owner isolation. Do not treat issue closure as proof of this feature.
+
+**Evidence:** E06–E08; [#50](https://github.com/HUARGE/Pawthy/issues/50); source below.
+
+### R-02 — My Appointments integration (original BUG-020; S4-02, S4-10; #64)
+
+**Status: FAIL — P1.** A veterinarian created and updated a valid appointment, but the associated owner's My Appointments panel was empty. Clicking its tab produced no `appointments` API request in the captured Network list. This prevents meaningful UI acceptance of changed/cancelled appointment visibility and update/cancellation notices.
+
+**Required:** Load the authenticated owner's appointment list and show authorized records with pet, date, start/end time, status and relevant detail. Verify reschedule/cancellation, durable in-app notices and isolation from other owners, with no owner-side mutation or booking controls. Empty results must not substitute for loading or failure states. Update/cancellation notices remain unverified here, not proven absent by the empty panel alone.
+
+**Evidence:** E09; [#64](https://github.com/HUARGE/Pawthy/issues/64).
+
+#### Confirmed integration omission for R-01 and R-02
+
+At the tested commit, [frontend/js/owner.js, lines 352–360](https://github.com/HUARGE/Pawthy/blob/13de3e92ca45f06f907f6420559a5483502b29d1/frontend/js/owner.js#L352-L360) calls only the observation, medical record and vaccination loaders when loading selected-pet data:
+
+```javascript
+async function loadAllSelectedPetData() {
+  if (!selectedPet) return;
+  renderPetProfile();
+  await Promise.all([
+    loadObservations(),
+    loadMedicalRecords(),
+    loadVaccinations(),
+  ]);
+}
+```
+
+The reminder and appointment loader definitions exist at [lines 1089 onward](https://github.com/HUARGE/Pawthy/blob/13de3e92ca45f06f907f6420559a5483502b29d1/frontend/js/owner.js#L1089-L1148). The tab click handler [lines 245–253](https://github.com/HUARGE/Pawthy/blob/13de3e92ca45f06f907f6420559a5483502b29d1/frontend/js/owner.js#L245-L253) shows/hides panels without invoking those loaders. This is consistent with the observed missing requests and the earlier technical action plan. Simply adding calls is not a complete acceptance test: request authorization, response mapping, pet/account context, failed requests, notices and stale-response behavior still require verification.
+
+### R-03 — Authenticated clinic calendar navigation (original BUG-019; S4-02; #64)
+
+**Status: FAIL — P1.** Clinic availability is reachable from the public landing page but the signed-in owner cannot reach it through the portal. This was a prior, explicitly documented requirement.
+
+**Required:** Provide direct, clear navigation from the authenticated portal without a logout. Show accurate, understandable availability and clinic contact guidance, without exposing private appointment or other owner data. Preserve the decision that owners arrange appointments through the clinic and cannot book directly online.
+
+**Evidence:** E09–E10; user-confirmed navigation attempt.
+
+### R-04 — Session and password-change follow-up (related BUG-022 and BUG-007; S4-06, S4-08; #70/#68)
+
+**Status: INVESTIGATE — release-risk until a reliable account workflow is demonstrated.** During the new-owner/password-change follow-up, the tester reported repeated session-unavailable/expired messages and, following sign-out, repeated rejection of login using the credentials they believed correct. The new owner eventually encountered the expected failed-attempt lockout message. Password policy scenarios and a tutorial completion were separately reported successful.
+
+The failed new-account sign-in is an observed tester-reported outcome; its root cause is **not established**. It may be related to authentication or credential handling, but there is no captured failed HTTP response for this incident and no proof that it has the same root cause as the earlier archived-pets session incident. Lockout itself is a legitimate protective behavior, not a defect.
+
+**Required:** Reproduce in a fresh, isolated synthetic account; record exact action order, identifier type, safe response code and tested commit, and prove successful re-login after password replacement with the new password and rejection of the old password. Distinguish intentional invalidation, correct lockout/expiry and unexpected invalidation. Clearly explain successful password change and next sign-in. Do not disable security controls or publish credentials to solve or document the problem.
+
+**Evidence:** Tester-reported incident on 22 December; tutorial follow-up blocked. No definitive Network trace of the failed authentication was retained.
+
+## 5. Original 24-finding retest register
+
+The IDs below use the **original Master Bug Report**, correcting informal references made during live testing: BUG-019 is authenticated calendar access, BUG-021 is conflicting availability, BUG-012 is overflow/layout and BUG-024 is internal priority labels; BUG-006 is password visibility.
+
+| Original ID | Finding | Retest decision | Observed evidence / remaining acceptance |
+| --- | --- | --- | --- |
+| BUG-001 | Unclear login error | PARTIAL | Generic invalid-credential and failed-attempt messages reported on owner side. Vet-side message and full safe behavior not independently retested. |
+| BUG-002 | Turkish password validation | FAIL | English inline minimum-length message now shown, but a simultaneous Turkish browser popup appears. Localized and duplicate feedback remains. E11. |
+| BUG-003 | Generic email validation | PARTIAL | Backend message identifies email; missing @ can trigger Turkish native browser validation. Clear, consistent single-field English feedback still required. |
+| BUG-004 | Missing success feedback | PARTIAL | New owner creation displayed success/temporary password per tester. Other owner/pet edits and one-time disclosure across reopen not fully retested. |
+| BUG-005 | Password requirements/feedback | PARTIAL | Minimum length, numeric-only, common password, mismatch and valid password scenarios were reported tested successfully; inline hint present. Actual full policy wording and uniform English feedback require final confirmation. |
+| BUG-006 | Password visibility | FAIL | No application-provided, browser-independent show/hide control in inspected owner and vet login markup; native browser icon is not an application implementation. Password-change fields must also be covered. |
+| BUG-007 | Password change confirmation | INVESTIGATE | Separate explicit success message not conclusively verified. Re-login/session incident blocked full acceptance. See R-04. |
+| BUG-008 | Veterinarian owner-to-pet navigation | PASS (sampled) | Owner → associated pets → pet profile; new pet registration; selected-pet records; pet switching/refresh; second owner list worked per tester. Visual flicker/layout defects remain; negative API and mismatched-ID tests separate. E01–E03. |
+| BUG-009 | Diary deletion confirmation | PASS (sampled) | Tester reported deletion/edit/frequency checks successful except navigation persistence; independent Cancel and negative API cases remain to verify. |
+| BUG-010 | Health diary analytics | PASS (sampled) | Both roles display analytics. Repeated symptom entries on same day, editing/deleting, pet-specific results and period filtering reported successful. No-data distinguished in examples; full mathematical/boundary coverage not claimed. Visual revision remains. E04, E05. |
+| BUG-011 | Unreadable data labels | PARTIAL | Vet visit labels and observation history improved. Owner profile still displays CAT/FEMALE/YOUNG_ADULT, categories and clinical status labels remain inconsistent. E04, E12, E13. |
+| BUG-012 | Layout, overflow, formatting | FAIL | Long unbroken Reason text extends beyond owner clinical card. Different date formats, inconsistent modal/action styles and narrow card spacing. Avoid conflating operational Owner ID with unnecessary technical UUID. E02, E03, E12, E13. |
+| BUG-013 | Clinical history sorting | PASS (sampled owner view) | Owner screenshot shows 22 Dec visit before 20 Dec; deterministic tie order and full vet sorting not verified. E13. |
+| BUG-014 | Missing empty states | PARTIAL | Vet clinical records shows no-records text. Owner reminders and My Appointments panels blank, without appropriate loading/empty/error feedback. E06, E08, E09. |
+| BUG-015 | Active owner vaccine reminders | FAIL | R-01, prior P1 regression remains reproducible. |
+| BUG-016 | Reminder status differentiation | PARTIAL | Upcoming visible on veterinarian view; owner status blocked by R-01. Due Today/Overdue boundaries and color/day-count consistency not fully retested. E07. |
+| BUG-017 | Vaccine catalogue coverage | NOT RETESTED | Rabies selection works in sample; adequacy/coverage of the full species-specific list not established. |
+| BUG-018 | Completed reminder history | PARTIAL / FAIL owner | Vet linked follow-up and completed history behavior worked per tester, with no new due date. Owner has no completed history control in observed UI. Owner history retrieval/authorization must be verified. E06, E07. |
+| BUG-019 | Owner clinic calendar access | FAIL | R-03. Public landing page only. |
+| BUG-020 | Owner appointment view | FAIL | R-02. Follow-up notices and updated/cancelled owner view blocked/unverified. |
+| BUG-021 | Conflicting calendar intervals | PASS (sampled) | 11:30–12:00 displayed accurately; blocked interval and working-hours boundary scenarios passed. Partial-hour end such as 16:01 not explicitly retested. E14–E16. |
+| BUG-022 | Archived-pets/session failure | INVESTIGATE | New session issue reported, not demonstrated to be the archived-filter bug. See R-04; reproduce separate scenarios with redacted evidence. |
+| BUG-023 | Calendar and theme design | PARTIAL | Compact Appointments view implemented; old hourly Clinic Availability grid and repetitive public cards remain. Clinic availability renders blocked interval using Busy/Unavailable label. E14–E16, E10. |
+| BUG-024 | Internal development priority labels | FAIL | P1/Coming in P1 labels remain in owner profile, photos, vaccinations/reminders and appointments. E06, E09, E12. |
+
+## 6. New observations and UI/UX revision requirements
+
+These requirements address **observable design discrepancies or usability defects**, not alleged individual nonperformance. The existing document and approved behavior take precedence; deviations requiring a new product decision must be explicitly reconciled.
+
+| ID | Location / actual | Required acceptance criterion | Priority |
+| --- | --- | --- | --- |
+| UI-01 | Owner Details: purple underlined Back to Pet Owners link (E01). | A consistent theme-aware back-navigation control, aligned with other navigation; no default visited-link styling. | P3 |
+| UI-02 | Vet Pet Profile: breadcrumb, Back to Owner, Switch Pet and top controls occupy separate scattered rows (E02). | Consistent header/navigation hierarchy and alignment; keep context legible and actionable in normal widths. | P2 |
+| UI-03 | Vet profile: narrow profile card causing awkward wrapping, repeated pet name/species, largely empty Overview panel (E02). | Balanced profile/content layout; useful overview or agreed removal of redundant placeholder; avoid repeated information and unnecessary blanks. | P2 |
+| UI-04 | Vet Reminders and Switch Pet briefly display a different screen before the target (tester report). | No flash of unrelated content; render correct state or loading placeholder from first paint; verify with recorded transitions. Root cause not established. | P2 |
+| UI-05 | Clinical and vaccination detail modals use inconsistent field layout and action ordering (E03). | Reuse consistent readable detail pattern; aligned Edit/Close controls; long text and narrow-screen behavior verified. | P3 |
+| UI-06 | Vet Clinic Availability uses full hourly grid, repetitive controls; public calendar uses interval cards that can cover lengthy closed periods (E10, E14–E16). | Compact navigable daily/weekly scheduling using relevant hours and precise boundaries; reconcile the Appointments/Availability split with DESIGN-05. PO intended unified scheduling interaction; if separate pages are proposed, agree the rationale and revised flow. | P2 |
+| UI-07 | Owner dashboard retains old tab-first structure and inactive P1 placeholder sections (E12). | Reconcile layout with DESIGN-06 and document accepted deviations; remove internal labels; prioritize useful pet context, reminders and appointments, preserving approved scope. | P2 |
+| UI-08 | Owner Personal Photo Gallery resembles a file upload row; currently disabled (E12). | When scheduled implementation is due, provide photo previews, themed Add Photo, empty state and permitted removal, with owner-private access. Personal notes also require the approved persistence/permissions. Scope included; timing must be reconciled, not treated as first-week overdue without evidence. | P2 |
+| UI-09 | Daily health observation form is tall and visually dense; uppercase technical-looking category names; duplicate/awkward date controls in vet filters (E04, E05). | Redesign form toward concise, grouped and collapsible symptom categories; clear Normal exclusivity, date/notes and save feedback. Use understandable category labels and consistent date controls. Exact new layout may be jointly agreed without re-specifying existing behavior. | P2 |
+| UI-10 | Owner health analytics has low-contrast heading/statistic text, visually dense 30-day grid and unclear frequency-bar denominator (E04, E05). | Readable theme-aware graphs, labeled scale/count basis, sensible spacing, clear no-data distinction and selected period. Preserve distinct-calendar-day counting. | P2 |
+| UI-11 | Refresh from Daily Health Log resets to default profile tab (tester report). | Preserve active tab and authorized selected pet on refresh or explicit documented, agreed alternative. Data itself was reported retained. Test all tabs and logout/account isolation. | P3 |
+| UI-12 | Landing-page sign-in actions reportedly open new tabs unexpectedly (tester report). | Navigate within the current tab under normal click; preserve intended modifier-key behavior. Inspected index.html anchors have no target="_blank"; browser/environment or script cause needs diagnosis before assigning a code fix. | P3 |
+| UI-13 | Dark mode heading, placeholder and logo contrast; mixed date formats; long text clipped (E01–E05, E12–E13). | Verify contrast, labels, cards, dialogs, dates and 1440/768/390 px layouts in both roles and both themes. Use contained table scrolling or wrapping, not page-wide overflow. | P2 |
+
+The design direction is already supplied in DESIGN-01–06. The PO proposes a short, targeted design review for any genuinely unresolved layout decisions; engineers should otherwise implement the explicit consistency criteria using existing styles and components. Do not create a separate issue for every stylistic observation if the correction can be tracked under the existing relevant issue (#63, #64, #66, #67, #68, #69).
+
+## 7. Functional scenarios demonstrated
+
+| Area | Tested scenario | Result |
+| --- | --- | --- |
+| Vet navigation | Owner list/associated pets, profile, registration, pet switch, refresh, different owner list and pet-specific data separation | Sampled functional pass; selected-pet navigation flicker remains. |
+| Clinical records | Vet creates and views clinical record; owner displays fields in read-only view | Sampled pass; long text overflow/label consistency remain. API-level negative authorization not asserted by visible read-only UI. |
+| Vaccination | Vet creates and views record, active Upcoming reminder, linked completion, completed history and no new due date | Sampled vet pass; owner paths not accepted. |
+| Weekly scheduling | Weekly working hours and blocked time creation | Sampled pass. |
+| Appointment validation (B.1–B.7) | 11:30–12:00 valid; 11:45–12:15 overlap rejected; 13:15–13:45 blocked rejected; 12:45–13:15 partial block rejected; 17:00–17:30 outside hours rejected; 16:30–17:00 valid; 16:45–17:15 rejected | **7/7 reported PASS.** |
+| Appointment lifecycle (C.1–C.6) | Update 11:30 appointment to 10:00–10:30; old slot available; blocked reschedule rejected; cancel 16:30 appointment; slot freed; refresh preserves state | **6/6 reported PASS.** Owner-side observation and notices blocked by missing loading. |
+| Health diary | Multiple observations on same day, edit/delete, distinct-day frequency, filters and pet isolation | Sampled pass; refresh loses active tab; full boundary/denominator retest pending. |
+| New account | Owner creation feedback/temporary password; invalid email rejection and password policy/mismatch checks | Sampled pass for tested validations; localization and follow-up login issue remain. |
+| Guided tutorial | Auto-open on initial access, Next and Finish | Reported PASS for these actions. Back and Skip not tested; later login/no auto-repeat and Help replay blocked or unverified. Account-backed persistence not demonstrated. |
+
+## 8. Evidence index
+
+The filenames below refer to screenshots retained by the PO during the manual run. They are **not** claimed to have already been uploaded or attached to the repository. Before sharing screenshots, ensure credentials, private data and any raw session material are omitted. Narrative tester observations without captures are explicitly identified in the relevant sections.
+
+| Evidence | Capture / content |
+| --- | --- |
+| E01 | image(20261220-144124).webp; image(20261220-144151).webp — owner list and associated-pet details, back link. |
+| E02 | image(20261220-144220).webp; image(20261220-144415).webp — Mia and Luna profiles and navigation/header layout. |
+| E03 | image(20261220-144917).webp; image(20261220-144952).webp — clinical/vaccination modals. Related vaccination/reminder captures: image(20261220-144909).webp; image(20261220-144932).webp. |
+| E04 | image(20261220-144508).webp; image(20261222-192709).webp — vet and owner analytics/health observation UI. |
+| E05 | image(20261222-193047).webp — filtered 30-day owner analytics. |
+| E06 | image(20261222-193520).webp; image(20261222-193655).webp — owner vaccination history; empty reminder panel including Luna due 23 Dec. |
+| E07 | image(20261222-193721).webp — Luna's matching active Upcoming reminder in vet portal. |
+| E08 | image(20261222-194203).webp; image(20261222-194403).webp — owner Fetch/XHR captures, no reminder request after selecting tab. |
+| E09 | image(20261222-194537).webp — blank My Appointments and no appointment request; owner navigation. |
+| E10 | image(20261222-194815).webp — public landing page calendar and sign-in controls. |
+| E11 | image(20261222-195529).webp — English inline validation and Turkish native minimum-length popup. |
+| E12 | image(20261222-192608).webp — owner dashboard profile, enum labels, P1 and gallery placeholders. |
+| E13 | image(20261222-193325).webp — owner medical record long-text overflow and date/type presentation. |
+| E14 | image(20261220-145823).webp; image(20261220-150255).webp — Clinic Availability grid density; initial view was earlier week, not evidence of a blocked-slot error. |
+| E15 | image(20261220-150053).webp — compact appointment calendar, available and blocked interval labels. |
+| E16 | image(20261220-150350).webp — correct 21 Dec partial-hour availability and 13:00–14:00 busy interval. |
+
+## 9. Required closeout and accountability
+
+The following is a proposed review gate requiring team coordination, not a unilateral reassignment of tasks or a claim about deadlines for every individual feature.
+
+| Workstream | Required deliverable | Closeout evidence |
+| --- | --- | --- |
+| P1 owner integration | Fix R-01, R-02, R-03 in linked PR(s), coordinate frontend/API owners | Network calls + actual populated owner UI, role/pet isolation, reminder boundaries and appointment change cases. |
+| Authentication | Reproduce R-04 and verify password/lockout/expiry handling | Redacted status/error evidence and a fresh repeatable successful account flow, including tutorial retest. |
+| UI/UX | Correct section 6 and relevant unresolved original criteria; align with Figma or document approved deviations | Before/after screenshots for both themes and supported viewport widths; long text, empty state and navigation tests. |
+| Sprint scope | Reconcile remaining full-story features and the official first/second-week allocation | Per-item owner, confirmed due date, dependency, PR and actual status. Missing features remain pending unless formally deferred. |
+| QA/release | Independent regression on final integrated commit and final acceptance walkthrough | Actual unit/E2E, negative authorization, CI, MySQL, SonarQube and reproducible launch evidence as required by the final scope. |
+
+For each finding, record: **Issue / acceptance criterion → responsible workstream and agreed owner → fix PR → tested commit → reproduction/test result → evidence → PO decision**. The Scrum Master should coordinate named commitments and blocker escalation; the Technical Lead should review implementation and contracts; implementers should provide fix evidence; QA should verify independently; the PO should approve demonstrated outcomes.
+
+A merged PR, checked task, developer status report, or isolated passing automated test is valuable progress evidence, **not a substitute for acceptance of the relevant end-to-end behavior**. Do not close an unresolved item as fixed without verified evidence or an explicit, documented and authorized scope decision. Do not revise historical documents to imply that previously missing behavior was already accepted.
+
+## 10. Final disposition
+
+**CRITICAL owner-facing requirements remain unaccepted on the tested build.**  
+**Veterinarian functional progress:** acknowledged, subject to remaining visual and regression checks.  
+**Owner functional acceptance:** not approved; reminder, appointment and calendar paths require correction.  
+**UI/UX acceptance:** changes required; documented design and consistency criteria remain outstanding.  
+**Final QA/release acceptance:** pending.
+
+This report preserves the PO's contribution and the requirement-to-result record. It is intended to support a professional, evidence-based team discussion and a corrected final delivery, not to assign personal blame. Any disagreement should be resolved against the agreed requirements and observable test evidence.
+
+**Next decision:** Re-evaluate after the identified corrections and independent regression evidence are available. Until then, the integrated build is **Changes Required**, not fully accepted.
+
