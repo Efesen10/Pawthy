@@ -1,0 +1,377 @@
+# Pawthy — Sprint 4 Requirements Verification Report
+
+| Document information | Details |
+|---|---|
+| Project | Pawthy — Pet Health Portal |
+| Course / team | SENG 321 — Software Engineering / Team 10 |
+| Prepared by | Deniz Alagöz — Product Owner / Requirements Engineer |
+| Review date | 22 December 2026 |
+| Verification baseline | Manual PO acceptance sessions on 20 and 22 December 2026 |
+| Tested integration | `develop` — [13de3e9](https://github.com/HUARGE/Pawthy/commit/13de3e92ca45f06f907f6420559a5483502b29d1), merge of PR #80 |
+| Version | 1.0 |
+| Decision | **CHANGES REQUIRED — full product requirements not yet verified or accepted** |
+
+## 1. Purpose and verification boundary
+
+This report establishes the traceability between the Pawthy requirements, the agreed Sprint 4 acceptance criteria and the available verification evidence. It complements the [Sprint 4 Product Owner Acceptance Review (#82)](https://github.com/HUARGE/Pawthy/issues/82); it is not a second independent execution of those tests.
+
+The Product Owner's requirement-level review is documented here. Final verification of the integrated release remains subject to implementation corrections, independent QA, the team's canonical SRS and a new acceptance decision.
+
+The requirements cross-reference uses the available scanned **working draft of the Sprint 2 SRS** (US-01–US-14, data and interface sections), the PO's 17 December consolidated scope, earlier Sprint 3 records and the latest observed Sprint 4 behavior. Requirement ranges below summarize related provisions rather than reproduce their wording. Confirm their exact identifiers and text against the team's final controlled SRS before signing off. In particular, the numbered requirements of US-08 and the business rules of US-13 are referenced by section where the available scan does not support reliable FR-ID transcription.
+
+The review distinguishes requirements from delivery status. A merged change, closed issue, developer declaration, prior MVP pass or unexecuted test is not sufficient to mark an entire user story Done. No additional tests were executed specifically for this traceability report.
+
+### 1.1 Status definitions
+
+| Status | Meaning |
+|---|---|
+| PASS (sampled) | The described scenario passed on the identified test baseline; other conditions may remain unverified. |
+| PARTIAL | Some behavior was demonstrated, but at least one required aspect is missing, incomplete or unverified. |
+| FAIL | A required behavior was observed not to meet the agreed criterion. |
+| BLOCKED | A dependent verification could not be completed because an earlier workflow failed. |
+| INVESTIGATE | An incident was reported, but the root cause or reproducibility is not established. |
+| NOT VERIFIED | Available evidence is insufficient for a verdict; includes deferred or not-retested cases. |
+| SUPERSEDED | An older requirement conflicts with a later explicit product decision; document the change, not a false pass. |
+
+**Evidence notation:** C = Sprint 4 manual PO evidence on the pinned build (20/22 Dec); H = earlier Sprint 3 historical evidence (13 Dec, exact local SHA not captured); S = read-only source/Network evidence tied to the pinned build; A = independent automated evidence from an earlier revision cited in #82. H and A support history, not current release acceptance. Where a grouped row contains mixed cases, the limiting status is shown and the passing portion is acknowledged explicitly.
+
+## 2. Executive assessment
+
+| Requirement area | Assessment | Key remaining condition |
+|---|---|---|
+| Owner/veterinarian account and identity workflows | PARTIAL / INVESTIGATE | Successful login after password replacement; reset, authorization and feedback verification. |
+| Veterinarian owner-first navigation | PASS (sampled) / PARTIAL | Working owner-to-pet workflow; visual flicker, refresh/context and negative authorization checks remain. |
+| Health observations and analytics | PASS (sampled) / PARTIAL | Distinct-day counting and CRUD sampled; complete filter/boundary/role and design checks remain. |
+| Clinical records and owner access | PARTIAL | Read/create observed; long-text overflow, lifecycle and full permission verification remain. |
+| Vaccinations and reminders | FAIL (owner-facing requirement) | Owner active reminders/history unavailable despite veterinarian reminder sample working. |
+| Clinic availability and appointments | FAIL (owner-facing requirement) | Signed-in calendar path and My Appointments unavailable; veterinarian scheduling samples pass. |
+| Personalization, private media and lifecycle | PARTIAL / NOT VERIFIED | Placeholders or incomplete evidence; retained scope must be verified by final checkpoint. |
+| Quality and release gates | NOT VERIFIED | Final single-revision QA, security, Docker/MySQL, SonarQube and release evidence pending. |
+
+Three confirmed owner-facing blockers are recorded in #82: active vaccination reminders (R-01), My Appointments (R-02) and authenticated clinic availability access (R-03). The authentication follow-up incident (R-04) requires investigation and blocks further onboarding/re-login verification. These findings do not establish the absence of all backend implementations.
+
+## 3. Requirements traceability matrix — full user stories
+
+The matrix covers all fourteen story sections, not only the Sprint 3 MVP slices. It identifies the observed evidence and outstanding verification. References to `S4-xx` are the work packages in the **17 December Final Scope and Acceptance Criteria**; original bugs and GitHub issues retain their identifiers.
+
+### 3.1 US-01 — Create Owner Account and Link Pet Profiles
+
+| SRS reference / requirement group | Evidence and verification result | Status |
+|---|---|---|
+| FR-01.1–01.4 — Clinic-provisioned owner, mandatory identity/contact fields, unique Owner ID, linked pets | H/C: owner account creation, linked pets, new pet registration and multiple pets observed; uniqueness and all field boundaries need current backend evidence. | PARTIAL |
+| FR-01.5–01.7 — No owner/public account creation, invalid-field validation, confirmation | H/C: clinic-led creation shown; email-specific feedback observed, but native Turkish validation and full negative actor tests remain. | PARTIAL |
+| FR-01.8–01.9 — Contact privacy and stable identity when editing phone | Owner list displays contact data to vet; immutable ID and cross-account restrictions not independently verified. | NOT VERIFIED |
+
+**Trace:** S4-01, S4-06, S4-09; #63, #68. Do not remove operational Owner ID where needed to sign in or distinguish accounts; avoid unnecessary technical IDs and clutter.
+
+### 3.2 US-02 — Temporary Password and First Login
+
+| SRS reference / requirement group | Evidence and verification result | Status |
+|---|---|---|
+| FR-02.1–02.3 — Secure temporary credential, disclosure once, login with Owner ID | H/C: generated temporary password and new-owner flow observed. Entropy, re-open disclosure and secret handling need dedicated evidence. | PARTIAL |
+| FR-02.4–02.6 — Mandatory first change, access gate, password policy | H: mandatory change observed. C: short, numeric, common, mismatch and valid password tests reported; English inline feedback coexists with local browser popup. | PARTIAL |
+| FR-02.7–02.9 — Invalidation, secure storage, invalid credential rejection | Incorrect-login and rate-limit messages reported. Post-change sign-in failed for the test account; old-password rejection, hashing and session behavior require controlled verification. | INVESTIGATE |
+| FR-02.10–02.13 — Forgot-password guidance, clinic identity check, reset and forced change/invalidation | Full clinic-led reset workflow and previous-token revocation not independently retested. | NOT VERIFIED |
+
+**Trace:** S4-06, S4-08; #68, #70, R-04. Password visibility and explicit safe success feedback remain open UI acceptance items.
+
+### 3.3 US-03 — Role-Based Access and Owner Record Management
+
+| SRS reference / requirement group | Evidence and verification result | Status |
+|---|---|---|
+| FR-03.1–03.3 — Role separation, protected actions, owner/pet isolation | H/C: distinct role portals, second owner and pet-specific results observed; direct unauthorized requests and role manipulation require backend tests. | PARTIAL |
+| FR-03.4–03.7 — Owner diary CRUD, veterinarian read-only diary, veterinarian-managed clinical/vaccination records, owner read-only view | H/C: own diary edits/deletes, vet viewing and clinical read-only owner screen observed; failed/forged writes and vaccination isolation unverified. | PARTIAL |
+| FR-03.8–03.9 — Owner contact management, stable ID and privacy | Current self-service contact editing and negative access tests not established. | NOT VERIFIED |
+| FR-03.10 — Vet scheduling, owner read-only own appointments and availability | C/S: public calendar only; authenticated calendar and My Appointments missing. | FAIL |
+| FR-03.11–03.12 — Official/private photo boundaries and server-side authorization | C: private media area disabled/placeholder; functionality not accepted, actor and media URL checks not executed. | PARTIAL |
+
+**Trace:** S4-02, S4-04, S4-06, S4-09, S4-14; #63, #64, #66, #68. UI hiding alone is not authorization evidence.
+
+### 3.4 US-04 — Pet Profile Management
+
+| SRS reference / requirement group | Evidence and verification result | Status |
+|---|---|---|
+| FR-04.01–04.03 — Vet-created pet linked to one owner, stable ID, multiple pets | C: Mia/Luna under same owner, registration and switching observed; persistence, malformed IDs and cross-owner relation validation need evidence. | PARTIAL |
+| FR-04.04–04.11 — Name, species (including custom), breed, sex and species-specific life stages | C: basic cat/dog profiles and edit controls visible. Custom species, conditional Unknown sex, stage independence/reassessment and complete validation not retested. | PARTIAL |
+| FR-04.12 — Microchip status and conditional number | C: non-microchipped sample shown. Required number when microchipped and invalid input cases not established. | PARTIAL |
+| FR-04.13–04.15 — Official photo and owner-private gallery | C: disabled gallery and P1 placeholders observed; owner gallery requirement not met on tested build; official photo and media isolation unverified. | FAIL / NOT VERIFIED |
+| FR-04.16–04.17 — Deceased and archive lifecycle | Archive control/checkbox visible; complete permitted actions, history retention and active visibility unverified; session incident must be investigated separately. | NOT VERIFIED |
+| FR-04.18–04.20 — DOB/approximate age and accuracy editing | C: birth date and Exact label visible for vet sample; exact/estimated validation, display and edit behavior require full check. | PARTIAL |
+| FR-04.21–04.22 — Birthday greeting and accurate estimated-age representation | No demonstrated birthday or estimated-date scenario. | NOT VERIFIED |
+
+**Trace:** S4-01, S4-09, S4-14–S4-16; #63, #70. Owner personal notes are additionally tracked under the approved S4-09 scope; confirm precise privacy wording in canonical SRS.
+
+### 3.5 US-05 — Record Health Observations
+
+| SRS reference / requirement group | Evidence and verification result | Status |
+|---|---|---|
+| FR-05.1–05.3 — Owner-created, pet-linked entries, multiple entries per day | C: multiple observations and separate per-pet results demonstrated. | PASS (sampled) |
+| FR-05.4–05.6 — Editable observation time, predefined symptoms and optional notes | C: date/time, symptoms and notes displayed; backdated/future limits and all categories require complete test. | PARTIAL |
+| FR-05.7–05.8 — Owner edit/delete; vet read-only | H/C: owner edit/delete and vet reading observed; deletion cancellation and direct write-denial cases remain. | PARTIAL |
+| FR-05.9–05.11 — Voluntary, non-diagnostic recording; multi-symptom entries | Form supports categories; multiple groups, no diagnosis wording and all selection combinations need verification. | PARTIAL |
+| FR-05.12–05.14 — Valid date/time, independent creation metadata, non-empty entry | Not fully retested for future timestamps, blank submissions and audit fields. | NOT VERIFIED |
+| FR-05.15 — Normal / No Concerns distinct from symptoms | C: explicit normal and concern entries shown separately; exclusivity enforcement and direct API validation required. | PARTIAL |
+
+**Trace:** S4-04, S4-08; #66, #70. Form density and readability are unresolved UX requirements; refresh resetting the selected tab is separately recorded in #82.
+
+### 3.6 US-06 — Health Diary History and Analytics
+
+| SRS reference / requirement group | Evidence and verification result | Status |
+|---|---|---|
+| FR-06.1–06.3 — Authorized histories and date-specific review | C: both roles show histories; exact calendar-day detail drill-down and negative access not fully verified. | PARTIAL |
+| FR-06.4–06.5 — Distinct days per symptom; repeated same-day symptoms counted once | C: duplicate-day, edit/delete and distinct-day frequency scenarios reported successful. | PASS (sampled) |
+| FR-06.6–06.8 — Actual observation timeline, per-pet data and updates | C: per-pet switching, filter changes and updates reflected; actual day/time boundaries and stale-response behavior need QA. | PARTIAL |
+| FR-06.9 — Unrecorded days are unknown | C: owner No Data count and vet statistics explanation visible; sampled distinction correct. | PASS (sampled) |
+| FR-06.10–06.11 — Required period filters and default period | C: Last 7 Days and Last 30 Days examples; working draft specifies Last 30/90 Days and All Time with default 30. Confirm full canonical set, default and custom boundary behavior. | PARTIAL |
+| FR-06.12–06.13 — Normal excluded from symptom counts; no diagnostic inference | C: normal/concern distinction sampled; full calculation and non-diagnostic labeling need verification. | PARTIAL |
+
+**Trace:** S4-04; #66. Preserve the working arithmetic; improve chart contrast, space and clear frequency denominator (UI-09–10).
+
+### 3.7 US-07 — Add and Manage Veterinary Clinical Records
+
+| SRS reference / requirement group | Evidence and verification result | Status |
+|---|---|---|
+| FR-07.01–07.04 — Vet-authorized pet record; unique ID; required visit date/type and type choices | H/C: clinical creation/selected-pet view observed. Full ID/field/type constraints and API actor tests pending. | PARTIAL |
+| FR-07.05–07.08 — Optional clinical fields, multiple visits, viewing and editing | H/C: required-only and populated clinical samples, detail and edit control demonstrated; complete edit persistence and same-day cases need evidence. | PARTIAL |
+| FR-07.09 — Confirmed recoverable clinical deletion and restoration | Included Sprint 4 carryover. No demonstrated deletion/restore lifecycle. | NOT VERIFIED |
+| FR-07.10–07.12 — Populated fields visible to owner, vet can review diary, optional free-text medication | C: owner record fields and vet diary visible; long Reason text overflows; all optional field combinations need verification. | PARTIAL |
+| FR-07.13–07.14 — Deterministic newest-first ordering and record metadata | C: owner list shows newer visit first, tie ordering and vet sort/metadata not established. | PARTIAL |
+| FR-07.15–07.16 — Deny unauthorized mutations; soft deletion preserves other records | Direct authorization, lifecycle audit and non-cascade tests pending. | NOT VERIFIED |
+
+**Trace:** S4-05, S4-13; #67. Clinical soft-delete/restore is a remaining requirement, not a Sprint 3 MVP defect retroactively attributed to its implementation.
+
+### 3.8 US-08 — View Medical Records
+
+| SRS reference / requirement group | Evidence and verification result | Status |
+|---|---|---|
+| §3.8, numbered FR 1–2 — Selected-pet history and newest-first display | C: owner selected-pet medical view and sample order observed. | PASS (sampled) |
+| §3.8, numbered FR 3–4 — Populated fields and treatment of absent optional fields | C: Reason, Findings, Diagnosis, Treatment and Medication shown; long text extends outside card and all field cases are not verified. | PARTIAL |
+| §3.8, numbered FR 5–7 and AC-08 — Read-only controls, soft-deleted records excluded, empty/authorized retrieval | C: read-only owner display; restore/soft-delete effect, complete empty state and cross-owner denial not proven. | PARTIAL |
+
+**Trace:** S4-05, S4-13; #67. Read-only screens are not proof of API denial.
+
+### 3.9 US-09 — Manage Vaccination Information
+
+| SRS reference / requirement group | Evidence and verification result | Status |
+|---|---|---|
+| FR-09.01–09.06 — Vet-created pet-linked record, unique ID, species-aware catalogue/custom entry | C: rabies vaccine recorded. Full species catalogue, custom name and ID constraints not retested. | PARTIAL |
+| FR-09.07–09.13 — Required name/date, historical vaccination, optional manually entered next due/notes, no automatic schedule, multiple vaccine records | C: records with and without next due date observed; all validation, duplicate and manual due-date boundaries pending. | PARTIAL |
+| FR-09.14–09.15 — Editing and no ordinary vaccination deletion | C: edit control visible; API update/persistence and prohibited delete tests not established. | PARTIAL |
+| FR-09.16–09.18 — Per-pet histories, owner read-only access, reminders based on next due date | C: owner vaccination history loaded (HTTP 200); vet upcoming reminder visible, owner reminder empty (R-01). | PARTIAL |
+| FR-09.19–09.20 — Deceased suppression and due-date updates | C: linked follow-up completion and no new due date sampled on vet side. Deceased and update scenarios require verification. | PARTIAL |
+
+**Trace:** S4-03, S4-15; #50. Ordinary vaccine deletion is excluded, not an unresolved requested feature.
+
+### 3.10 US-10 — View Vaccination Reminders
+
+| SRS reference / requirement group | Evidence and verification result | Status |
+|---|---|---|
+| FR-10.01–10.06 — Generate from valid due date; no due date, seven-day window, today/overdue | C: due tomorrow appears in vet view. Exact day 8/7/1/0/overdue cutoffs and no-due validation not all retested on current commit. | PARTIAL |
+| FR-10.07–10.09 — Owner active reminder access, clinic-wide vet list, readable details/status | C/S: owner panel empty despite corresponding vet reminder; no reminder fetch. Clinic-wide consolidated list not fully verified. | FAIL |
+| FR-10.10–10.15 — Independent read state, linked completion, new due and update lifecycle | C: vet completion/history sample passes; owner active/history and read state unavailable or not verified; no duplicate/unlinked-completion tests. | PARTIAL |
+| FR-10.16–10.18 — Archive/deceased suppression and access rights | Owner history missing; archive/deceased and cross-owner lifecycle/privacy tests pending. | PARTIAL |
+| FR-10.19–10.20 — In-app only, manually defined medical due dates, no completion merely with passage of time | No external notification requirement; actual no-time-based completion and due calculations require controlled boundary evidence. | NOT VERIFIED |
+
+**Trace:** S4-03, S4-15; #50, R-01. Owner active reminders and completed history are not accepted. Related issue #65 was closed as overlapping, not verified fixed.
+
+### 3.11 US-11 — Manage Clinic Appointment Availability
+
+| SRS reference / requirement group | Evidence and verification result | Status |
+|---|---|---|
+| FR-11.01–11.07 — Weekly work schedule, multiple intervals, exceptions, interactive editing | C: weekday working hours and blocked time set. Multiple intervals, extra availability, delete/update and all validation cases not demonstrated. | PARTIAL |
+| FR-11.08–11.09 — Accurate slot/status representation and appointment interaction | C: 11:30–12:00 busy and partial-hour intervals displayed correctly, blocked times rejected; dense grid and mixed label treatment remain. | PARTIAL |
+| FR-11.10–11.12 — Authorized owner view of public-facing availability | C: public landing calendar exists; signed-in owner has no navigation path. Current scope requires availability/busy/blocked/closed without private details. | FAIL |
+| FR-11.13–11.15 — Clinic contact, no owner online booking, week navigation | C: public calendar visible, contact shown as Not configured; correct configured number, signed-in access and navigation need checks. | PARTIAL |
+| FR-11.16–11.18 — Existing appointments preserved under schedule changes, vet-only mutations, no external synchronization | Specific schedule-change retention and forged write checks not established. | NOT VERIFIED |
+
+**Trace:** S4-02; #64, R-03. Compact, accurate scheduling UX must align with DESIGN-05; agree one coherent workflow rather than requiring duplicate navigation unnecessarily.
+
+### 3.12 US-12 — Clinic Appointment Management
+
+| SRS reference / requirement group | Evidence and verification result | Status |
+|---|---|---|
+| FR-12.01–12.06 — Vet manual appointment, one owner and their pet(s), unique ID, start/duration | C: valid 11:30 booking, update and cancellation observed. Multi-pet/duplicate-ID and minimum ten-minute boundary require further evidence. | PARTIAL |
+| FR-12.07–12.11 — Optional detail, edit/cancel, overlap prevention | C: interval validation B.1–B.7 (7/7 reported PASS), lifecycle C.1–C.6 (6/6 reported PASS); exact optional/metadata cases not exhaustive. | PASS (sampled) |
+| FR-12.12–12.13 — Earlier outside-hours/blocked override provisions | 17 Dec PO decision expressly disallows these overrides; C: outside-hours and blocked overlap rejected. Update controlled SRS/contract accordingly. | SUPERSEDED |
+| FR-12.14–12.15, FR-12.21 — Calendar occupancy and accurate available times | C: valid non-hour intervals, released previous slot after edit/cancel, blocked reschedule rejection and refresh persistence reported. | PASS (sampled) |
+| FR-12.16, FR-12.19–12.20 — Owner appointment visibility, owner read-only role and privacy | C/S: appointment exists on vet side but owner list empty; no appointment fetch. Negative mutation tests are separate. | FAIL |
+| FR-12.17–12.18, FR-12.22 — Update/cancel notice, status and timestamps | C: owner workflow blocks notification verification; old slot released in vet sample. Cross-owner, metadata and durable notice checks pending. | BLOCKED / PARTIAL |
+
+**Trace:** S4-02, S4-10; #64, R-02. Owner self-booking, self-rescheduling and self-cancel are excluded.
+
+### 3.13 US-13 — Light/Dark Mode Management
+
+| SRS reference / requirement group | Evidence and verification result | Status |
+|---|---|---|
+| §3.13 BR-13.01, BR-13.03 — Manual theme selection for both roles | C: theme toggles visible in both portals. | PASS (sampled) |
+| BR-13.02 — Restore selected theme across sessions | H: owner local refresh/re-login reported previously working; account persistence on a different device and account isolation not established. | PARTIAL |
+| BR-13.04 — Consistent theme across pages/forms/navigation | C: calendar contrast, labels and dialogs remain inconsistent; full responsive theme matrix pending. | PARTIAL |
+| BR-13.05 — Visual-only independence | Clinical data should not change with theme; no dedicated persistence/data-invariance test available. | NOT VERIFIED |
+
+**Trace:** S4-07, S4-11; #69, #64. The 17 Dec account-level cross-device preference requirement applies even where prior local-storage behavior passes.
+
+### 3.14 US-14 — First-Time Owner Guided Tour
+
+| SRS reference / requirement group | Evidence and verification result | Status |
+|---|---|---|
+| FR-14.01–14.04 — Eligible owner after first password change; four approved steps | C: tutorial appeared and was completed through Next/Finish per tester; exact trigger/step text and account eligibility need fresh fixture. | PARTIAL |
+| FR-14.05–14.10 — Highlight, dimming, tooltip, Next/Back/Skip/completion | C: Next and Finish reported working. Back and Skip not tested; other presentation details not independently established. | PARTIAL |
+| FR-14.11–14.14 — Persistent complete/skip status, no repeat, Help replay | C: post-change re-login incident prevented verification; no inference of missing replay merely from blocked login. | BLOCKED |
+| FR-14.15–14.16 — Owner-only tutorial and protected status updates | Vet exclusion and unauthorized status mutation not verified. | NOT VERIFIED |
+
+**Trace:** S4-12, S4-06, S4-08; R-04. Do not mark onboarding complete based only on the Finish button.
+
+
+## 4. Sprint 4 acceptance criteria — checklist-level cross-reference
+
+This is the implementation-facing requirements checklist. The descriptions summarize the **17 December scope**, including 16 work packages. Keep all criteria open unless their full acceptance has been demonstrated. PASS below is sampled and must not be read as completed coverage of a multi-part criterion.
+
+Legend: P = PASS (sampled); PT = PARTIAL; F = FAIL; B = BLOCKED; I = INVESTIGATE; NV = NOT VERIFIED. The code in each cell maps to an individual criterion within the indicated package.
+
+| Work package / issue | Criterion-by-criterion disposition | Required evidence for closure |
+|---|---|---|
+| S4-01 — Vet owner-first navigation / #63 | AC-01.1 P (owner → pets → profile); .2 PT (register pet, duplicate names not verified); .3 PT (selected-pet tabs sampled, all forms not proven); .4 PT (separate clinic pages exist; consolidated reminder/redundancy review); .5 PT (context sample, flicker and mismatched IDs remain). | Verify same-name owners; correct data on every tab, create/edit, refresh, back and switch; no unrelated content flash or cross-pet ID access. |
+| S4-02 — Calendar and owner appointments / #64 | AC-02.1 F (authenticated path); .2 P (vet time/lifecycle sample); .3 P (overlap, blocked and outside-hours rejection; slot released); .4 F (owner list); .5 B (owner changes/notices); .6 F (authenticated contact/compact UX incomplete); .7 NV (full maintained API/SRS reconciliation). | Repair R-02/R-03; repeat both-role tests, ten-minute boundary, partial intervals, status and privacy, mobile/theme. Record no-override decision. |
+| S4-03 — Vaccination and reminders / #50 | AC-03.1 PT (vet sample, catalogue not fully tested); .2 PT (due/no due sample, exact window unverified); .3 F (owner active list); .4 PT (vet follow-up sample, new due/update and owner view); .5 F (owner history absent; read state NV); .6 NV (direct permissions/deletion/isolated history); .7 F (blank owner state and guidance not demonstrated). | R-01; test days 8/7/1/0/overdue, no due, linked vs unrelated follow-up, new due, read vs completion, both roles and correct history. |
+| S4-04 — Diary and analytics / #66 | AC-04.1 PT (CRUD/deletion sample; exclusivity and boundaries not exhaustive); .2 F (dense form and labels; filters incomplete evidence); .3 PT (distinct-day arithmetic P, chart readability and denominator outstanding); .4 P (no-data sample); .5 PT (switch/filter/update sampled; direct permissions/refresh checks); .6 PT (chart presentation outstanding). | Preserve correct calculations. Test full filters, same-day multi-symptom records, date/time limits, empty data, negative writes, readable charts and form. |
+| S4-05 — Clinical/readability / #67 | AC-05.1 PT (owner ordering/per-pet sample); .2 F (technical labels remain); .3 F (long text overflow, modal inconsistency); .4 PT (create/view samples, empty states and edit/negative tests incomplete); .5 NV (lifecycle separately S4-13). | All fields, ties, empty/error/load states, readable English, responsive details, permissions, lifecycle. |
+| S4-06 — Auth/forms / #68 | AC-06.1 PT (generic login messages, full safety not verified); .2 F (mixed-language native feedback and missing app show/hide); .3 I (post-change login incident, reset unverified); .4 PT (field-specific email and create feedback, consistency gaps); .5 NV (backend authorization suite). | Fresh account/password change, old credential rejection, reset/revocation, English feedback, role/object negative tests. |
+| S4-07 — Responsive/consistent UI / #69 | AC-07.1 F (overflow); .2 F (visible P1); .3 F (mixed dates); .4 PT (themes present, inconsistent contrast/layout); .5 PT (theme switching present, navigation/save matrix unverified). | Long/space-free strings, forms/dialogs, dates, labels and both themes at 1440/768/390 px; retain internal IDs only where needed. |
+| S4-08 — Sessions/drafts / #70 | AC-08.1 I (separate unexpected session incidents); .2 PT (expiry message observed, distinguish controlled expiry from invalid logout); .3 NV (safe draft/retry); .4 NV (controlled auth/concurrency tests); .5 PT (tested commit and symptoms recorded, failing HTTP trace missing). | Reproduce separate incidents; capture redacted status/request details, correct account re-login and no stale mutations/cross-account drafts. |
+| S4-09 — Personal notes and gallery / US-04 | AC-09.1 F (disabled notes placeholder); .2 F (disabled gallery placeholder); .3 NV (private notes/media and URL access); .4 NV (official-field negative tests); .5 NV (self-service phone and stable ID). | Persist through reload/login, upload/replace/remove and validate files, official/personal separation and two-owner isolation; confirm exact notes privacy per SRS. |
+| S4-10 — Appointment notices / #64 | AC-10.1 B (owner list not loading); .2 B (durability/read/no duplicates not proven); .3 NV (privacy and prohibited mutations). | Verify change/cancel in owner account, durable acknowledgement as agreed, no notice for rejected changes, no other owner data. |
+| S4-11 — Account-level theme / #69 | AC-11.1 PT (both toggles visible; new-account default unverified); .2 NV (account and cross-device persistence); .3 PT (local theme sample, user separation and all saves/navigation unverified). | Light default; log in on another session/device; accounts with different preferences; save and reload; no application data changes. |
+| S4-12 — Guided tour / US-14 | AC-12.1 PT (tutorial appears/Finish reported); .2 PT (Next/Finish tested, Back/Skip not); .3 B (re-login and Help replay); .4 PT (UI tour present, all four approved steps/message checks pending). | Fresh eligible owner, separate Completed/Skipped accounts, Help replay, repeat login/device, no vet tour. |
+| S4-13 — Clinical soft-delete/restore / US-07/08 | AC-13.1 NV; .2 NV; .3 NV; .4 NV. | Vet confirmed delete, owner and vet ordinary retrieval hidden, restore visible, metadata retained, no cascade or unauthorized delete/restore, survives restart. |
+| S4-14 — Official photo / US-03/04 | AC-14.1 NV; .2 NV; .3 NV. | Vet manages; owner views only; negative mutation/media access, safe validation/default and persistent replacement. |
+| S4-15 — Archive/deceased / US-04/10, #70 | AC-15.1 NV; .2 NV; .3 NV; .4 I (archive-filter session incident requires separate reproduction; lifecycle unverified). | Confirm actor-specific archive/unarchive/deceased operations, independent states, owner feed suppression, vet monitoring, retained history, restore and session persistence. |
+| S4-16 — Birthday greeting / US-04 | AC-16.1 NV; .2 NV; .3 NV. | Exact, estimated and unknown date handling; multiple pets; archived/deceased visibility per product rules. |
+
+A disabled required UI on the tested build is a functional gap, even when its assigned delivery date has not yet elapsed. The final-week carryovers remain within the approved requirements. Their incomplete verification does **not** establish that every carryover was assigned to be delivered by 21 December. The Scrum Master should compare this register with the actual individual work allocation and final deadline. Do not infer assignee or due date from a story ID.
+
+## 5. Data, interface and non-functional requirements
+
+### 5.1 SRS data integrity and privacy traceability
+
+| Draft SRS data requirements | Current evidence / limiting check | Status |
+|---|---|---|
+| DR-01–04 — Owner/pet, diary, clinical and vaccine relationships | Pet-specific records sampled. Database constraints, invalid FK and direct relation tests require independent evidence. | PARTIAL |
+| DR-05 — Each vaccination may have one reminder when due date exists | Vet active and completed examples; no-due/no-duplicate boundary not exhaustively verified. | PARTIAL |
+| DR-06–08 — Appointment owner, same-owner pet relations, schedule | Manual single appointment and availability sample passes, owner view fails; multi-pet integrity needs verification. | PARTIAL |
+| DR-09–11 — Photo categories, account preferences, tour status | Lifecycle, persistent stores and correct account isolation not demonstrated. | NOT VERIFIED |
+| DR-12–14 — Stable unique IDs, ownership and actor-controlled modification | UI sample and prior tests; phone-ID immutability, database constraints, direct unauthorized requests pending. | PARTIAL |
+| DR-15 — Clinical soft-deletion with metadata and restore | Carryover; no lifecycle evidence. | NOT VERIFIED |
+| DR-16 — Vaccine history preserved, explicit linkage for completion | Vet linked sample demonstrated; unrelated vaccination must not complete reminder; reject ordinary deletion. | PARTIAL |
+| DR-17 — Appointment consistency, ten-minute minimum and no overlap | B/C sample passes; multi-pet/minimum duration pending. Earlier override clause superseded by 17 Dec decision. | PARTIAL |
+| DR-18 — Pet profile validation | Basic displayed attributes; estimated DOB, juvenile Unknown sex, independent stage, required microchip number need verification. | PARTIAL |
+| DR-19–20 — Separate archive/deceased and reminder read/completion status | Complete state transitions, visibility and history not established. | NOT VERIFIED |
+| DR-21–22 — Photo access and referential integrity | Need authorized retrieval and direct relationship/deletion tests. | NOT VERIFIED |
+| DR-23–28 — RBAC, owner isolation, clinical vs diary permissions, private photos and contact access | H/C: role UI and selected-pet behavior sampled; comprehensive direct API/media isolation and unauthorized mutations remain required. | PARTIAL |
+| §4.3.3 onward — Credentials, audit, retention and privacy | Synthetic test data used; secure storage, audit metadata and retention/revocation need current technical verification. | PARTIAL |
+
+### 5.2 Software interface, communication and implementation constraints
+
+| Draft SRS reference | Verification obligations | Current disposition |
+|---|---|---|
+| SI-01–07 — HTTP/JSON API, validation, authorization, response structure, backend database boundary, integrity, recoverable lifecycle | C/S: observations/medical/vaccination API requests loaded; validation partly observed. Owner reminder/appointment integration missing. Confirm maintained OpenAPI and actual mounted endpoints, MySQL environment and lifecycle. | PARTIAL |
+| CI-01–10 — Secure transport, request/error feedback, in-app reminders and notices, clinic communication, no external channels | Owner reminder/appointment panels fail, notifications blocked, reliable secure deployment and error handling unverified. Public clinic contact is Not configured. | FAIL / PARTIAL |
+| IC-01–21 — Browser, responsive layout, web/Django/database technologies, API documentation, role and scope restrictions, lifecycle, in-app-only communication, UI/theme/feedback and quality requirements | Local browser/Django operation observed. Responsive design/feedback gaps and missing owner workflows remain; complete MySQL, access, API and deployment compliance not proven. | PARTIAL |
+
+These section-level interface groupings are a review aid; the canonical SRS must resolve exact wording and produce individual test mappings where needed. Frontend omission is not equivalent to an absent endpoint.
+
+### 5.3 Non-functional and quality requirements
+
+The repository quality targets are reviewed as **proposed specifications**, not as measured achievements. Use the maintained approved NFR version for exact thresholds and test methods. Earlier automated evidence cited by #82 (223 Django tests and five Playwright tests on earlier branches) does not certify this release.
+
+| NFR reference | Verification topic | Disposition / required evidence |
+|---|---|---|
+| NFR-01 | Authentication and authorization matrix (100% of agreed cases) | PARTIAL — controlled role/object/credential tests, not UI-only. |
+| NFR-02 | Privacy and availability-only owner calendar | FAIL for signed-in path; verify absence of other-client details once repaired. |
+| NFR-03 | Appointment conflicts and scheduling policy | PASS (sampled) — no-override policy applies; minimum duration and full boundary/concurrent-write tests pending. |
+| NFR-04 | Availability calculation with deterministic fixtures | PARTIAL — sample intervals correct; broader recurrence/exception/date/time coverage required. |
+| NFR-05 | Distinct-day symptom counts | PASS (sampled) — repeat boundary, multi-symptom and no-data tests. |
+| NFR-06 | Clinical/owner data permissions and lifecycle | PARTIAL — direct RBAC and soft-delete/restore required. |
+| NFR-07 | Credential/session and HTTPS security | INVESTIGATE / NOT VERIFIED — reproduce post-change sign-in, test revocation and production transport. |
+| NFR-08 | API behavior and maintained contract | PARTIAL — missing owner loading and status mappings; verify current implementation/negative cases. |
+| NFR-09 | Date/time/time-zone correctness (ISO 8601 offsets, Europe/Istanbul) | PARTIAL — partial-hour schedule sample; display formats and time-zone/date boundaries need tests. |
+| NFR-10–11 | Proposed p95 read/write performance | NOT VERIFIED — controlled load, fixtures, measured percentiles and approved thresholds. |
+| NFR-12 | Proposed availability/uptime | NOT VERIFIED — defined measurement window and actual availability evidence. |
+| NFR-13 | Failure handling/no partial inconsistent state | NOT VERIFIED — transaction rollback, retry and controlled fault tests. |
+| NFR-14 | Usability/task completion | NOT VERIFIED — formal participant/task measurement; visual defects observed, not a measured usability percentage. |
+| NFR-15 | Upload safety and limits | NOT VERIFIED — authorized access, allowed types, size limits, invalid content and persistence. |
+| NFR-16 | Responsive accessibility and readable interface | FAIL / PARTIAL — overflow, contrast, formatting and placeholders require correction; systematic accessibility testing remains. |
+
+No security guarantee, performance figure, coverage percentage or final user-story success percentage is derived from the available manual evidence.
+
+## 6. Approved requirement decisions and reconciliation register
+
+| Topic | Earlier requirement / ambiguity | Requirement to verify now |
+|---|---|---|
+| Appointment overrides | Draft SRS FR-12.12–12.13, BR-12.05, DR-17 and related architecture allow warning/override outside hours or in unavailable periods. | **17 December PO decision:** reject outside working hours, blocked intervals and overlaps; no override. Update SRS, architecture, API and tests consistently. |
+| Owner calendar privacy/status | Earlier wording emphasizes available intervals only. | Signed-in and public views show appropriate available/busy/blocked/closed status without other clients' identities or appointment details. No online booking. Confirm canonical wording and visibility mapping. |
+| Theme persistence | Earlier local/session persistence may have been sufficient for MVP. | Sprint 4 requires account-level saved preference across sessions/devices; local cache may assist but not be authoritative. |
+| Reminder semantics | UI/API status names may differ; scheduled, upcoming, due, overdue, completed, suppressed; read is a separate concern. | Seven-day active window, no due date means no active reminder, linked subsequent vaccine completes previous reminder, no automatic diagnosis/date recommendation. Explicitly map API values and owner/vet history. |
+| Photos, archive/deceased, birthday and clinical restoration | Sprint 3 MVP deferred portions of these stories. | Retained scope S4-09, S4-13–16; no silent requirement removal. Estimated dates must not be shown as exact birthdays; confirm wording and lifecycle in canonical SRS. |
+| Appointment and availability presentation | DESIGN-05 communicates a coherent scheduling experience; implementation splits pages and retains dense grid. | Agree any material deviation with PO. Preserve precise intervals and all required actions; avoid confusing duplicate flows. |
+| Appointment notification read state | Durable in-app notices required; exact acknowledgment contract to be agreed. | Test actual changed/cancelled owner result and applicable persistence/read semantics; no external messaging. |
+| Clinical vs vaccination deletion | Earlier bug descriptions risk equating missing delete actions. | Clinical records require recoverable soft-delete/restore. Ordinary vaccination deletion is excluded. |
+| Personal-note visibility | Exact SRS wording requires reconciliation before locking API contract. | Keep owner personal information separate from vet-controlled clinical data; owner-private default per 17 Dec scope until confirmed. |
+
+A product decision resolves expected behavior but does not establish implementation acceptance. Maintain the controlled requirements revision and link relevant change records.
+
+## 7. Remaining release gates and verification action plan
+
+| Priority | Verification activity | Required result / accountable workstream |
+|---|---|---|
+| 1 — Release blocker | Owner reminders; owner appointments; authenticated clinic availability | Correct loaders and navigation; validate authorization, response mapping, active/history states and accurate data. Implementers supply fix PR; QA verifies; PO re-evaluates. |
+| 1 — Release risk | New owner first login/change/reset/session/lockout | Controlled successful sign-in with new password, old invalidation, separate expiry/archive investigation, safe error messages and reproducible evidence. Backend/frontend + QA. |
+| 2 — Required regression | Full US-01–14 and S4-01–16 acceptance criteria | Retest TEST-001–TEST-011 and carryover criteria against one integrated revision, including failed/empty scenarios, two owners and both roles. QA with implementer support. |
+| 2 — Security/data | Direct role/object and media tests, DB consistency, lifecycle, concurrency | API negative tests, transaction/constraint checks, no cross-owner disclosure, no unauthorized writes, deletion/restore persistence. Technical Lead/backend + QA. |
+| 2 — Quality/UI | Figma/design corrections, graph accessibility, long text, dates, navigation | Both themes and reference screen widths; consistent components, correct English labels, no P1 placeholders, correct selected-pet context. Frontend + PO/QA. |
+| 2 — Carryover | Notes/photos, preference, tour, lifecycle, birthday, notifications | Actual persisted behavior and acceptance evidence for each remaining criterion; timing/assignments reconciled with Scrum Master. |
+| 3 — Reproducible release | Clean Docker Compose start, MySQL migrations and database health/restart | Documented reproducible command, health checks, persistence, no credentials committed. Technical Lead + QA. |
+| 3 — Test/quality gate | Run Django and E2E suite; verify CI and SonarQube Quality Gate | Actual outputs with exact final SHA/environment; accepted exceptions recorded explicitly. Historical branch results are not final evidence. QA + Technical Lead. |
+| 3 — Documentation | Align controlled SRS, architecture/C4/UML, OpenAPI and decisions | Update as-built vs historical distinction; map issue/PR/commit/test for each unresolved criterion. Technical Lead + Requirements Engineer coordination. |
+| 3 — Final acceptance | Release/tag and demo readiness | Verify final release SHA and reproducible demo, independent QA results, remaining approved exceptions and explicit PO decision. Whole team. |
+
+### 7.1 Evidence record for each outstanding criterion
+
+Use this record in the existing issue/checklist or QA report; do not create duplicate issues solely for traceability.
+
+| Field | Required entry |
+|---|---|
+| Requirement / acceptance criterion | SRS story/FR or section; S4 package and AC ID |
+| Tracking reference | Existing GitHub issue / agreed task |
+| Implementation | Fix PR and exact integrated SHA |
+| Preconditions / environment | Synthetic accounts, fixture dates, role, browser, DB |
+| Expected result | Approved requirement and relevant decision record |
+| Actual result | Observable result, including negative or boundary checks |
+| Evidence | Test name/command, redacted response or screenshot, timestamp |
+| Verification status | PASS / PARTIAL / FAIL / BLOCKED / INVESTIGATE / NOT VERIFIED |
+| Outstanding action | Agreed assignee and checkpoint, coordinated by Scrum Master |
+| Acceptance | PO decision after required independent verification |
+
+## 8. References and evidence provenance
+
+1. Available Sprint 2 SRS working draft: scanned 108-page copy dated November 2026, sections 3.1–3.14, 4 and 5. Confirm exact wording/IDs in the final team-controlled copy.
+2. **Pawthy_Sprint4_Final_Scope_and_Acceptance_Criteria.txt**, version 1.0, Deniz Alagöz, 17 December 2026: approved PO scope decisions and AC-01.1 through AC-16.3. Team-reviewed plans referenced in that document.
+3. [Sprint 4 Product Owner Acceptance Review — #82](https://github.com/HUARGE/Pawthy/issues/82), 20/22 December 2026: original 24-finding register, added UI findings, evidence E01–E16 and required corrections. The detailed evidence and reproduction steps remain in that report.
+4. [Sprint 3 Product Owner Acceptance Review v0.4](https://github.com/HUARGE/Pawthy/blob/13de3e92ca45f06f907f6420559a5483502b29d1/docs/sprint-reports/Pawthy_Sprint3_Product_Owner_Acceptance_Review_v0.4.md): earlier MVP evidence only.
+5. [Sprint 3 MVP Scope and Acceptance Criteria](https://github.com/HUARGE/Pawthy/blob/13de3e92ca45f06f907f6420559a5483502b29d1/docs/Pawthy_Sprint3_MVP_Scope_and_Acceptance_Criteria_DRAFT%20%281%29.md): prior delivery slices and deferrals.
+6. Pawthy Master Bug Report v1.1 (15–16 December); Proposed Task Allocation (16 December); Technical Action Plan (17 December); [Figma DESIGN-01–06](https://www.figma.com/design/C4DZKxnmPSF7D4CARQjhJ9/pawthy-qa-n-uiux-improv?node-id=10-9): earlier requirements, constraints and handoff references.
+7. [Pinned owner frontend](https://github.com/HUARGE/Pawthy/blob/13de3e92ca45f06f907f6420559a5483502b29d1/frontend/js/owner.js#L352-L360), [defined reminder and appointment loaders](https://github.com/HUARGE/Pawthy/blob/13de3e92ca45f06f907f6420559a5483502b29d1/frontend/js/owner.js#L1089-L1148) and [tab handling](https://github.com/HUARGE/Pawthy/blob/13de3e92ca45f06f907f6420559a5483502b29d1/frontend/js/owner.js#L245-L253): consistent with missing requests in the captured owner Network evidence.
+8. Repository non-functional requirements, quality measures and architecture / SRS alignment documents, reviewed at the pinned commit; see 17 December scope and linked architecture references for controlled reconciliation.
+9. [Sprint 4 QA report](https://github.com/HUARGE/Pawthy/blob/develop/docs/sprint4-test-report.md), as cited by #82: independent earlier-revision evidence, not final acceptance of the tested integration.
+10. Existing issue register: [#63](https://github.com/HUARGE/Pawthy/issues/63), [#64](https://github.com/HUARGE/Pawthy/issues/64), [#50](https://github.com/HUARGE/Pawthy/issues/50), [#66](https://github.com/HUARGE/Pawthy/issues/66), [#67](https://github.com/HUARGE/Pawthy/issues/67), [#68](https://github.com/HUARGE/Pawthy/issues/68), [#69](https://github.com/HUARGE/Pawthy/issues/69), [#70](https://github.com/HUARGE/Pawthy/issues/70).
+
+## 9. Product Owner disposition
+
+The Product Owner has conducted and documented the requirement-level review using the available baseline, supplied the expected behavior and acceptance criteria, identified observed deviations, recorded prior successful scenarios without overstating their coverage, and preserved the outstanding requirements for verification.
+
+The responsibility for completing implementation and providing independent regression evidence remains with the agreed technical, development and QA workstreams. The Scrum Master should maintain the official allocation and unresolved dependencies. This report does not determine individual effort or allege that unverified functions are absent.
+
+**Decision: CHANGES REQUIRED.** Completion of this review is not completion of the product's requirements. Full acceptance is withheld until the observed failures are repaired, the remaining criteria are verified, the controlled SRS discrepancies are reconciled and a single final release candidate is supported by adequate evidence. If any requirement cannot be delivered, document its explicit proposed scope change and obtain the appropriate approval instead of marking it Done.
+
+**Next PO activity:** prepare the final demonstration scenario using synthetic data and then re-evaluate the corrected release candidate. Demonstrations must not substitute for verification of untested requirements.
+
+**End of report.**
