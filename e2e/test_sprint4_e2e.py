@@ -113,6 +113,7 @@ class Sprint4E2ETests(unittest.TestCase):
         expect(updated_record).to_be_visible()
         expect(record).to_have_count(0)
 
+        self.page.once("dialog", lambda dialog: dialog.accept())
         updated_record.locator(".del-obs-btn").click()
 
         expect(updated_record).to_have_count(0)
