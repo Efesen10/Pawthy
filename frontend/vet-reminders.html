@@ -4,10 +4,18 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Pawthy | Vaccination Reminders</title>
-    <link rel="stylesheet" href="css/vet.css">
+    <link rel="stylesheet" href="css/vet.css?v=sprint4-final-logo">
     <link rel="icon" type="image/png" href="assets/pawthy-logo.png">
-    <script src="js/vet.js" defer></script>
-</head>
+    <script src="js/vet.js?v=sprint4-navigation-final1" defer></script>
+<script>
+        const workspaceParams = new URLSearchParams(location.search);
+        if (location.pathname.endsWith("vet-reminders.html") ||
+            workspaceParams.has("petId") ||
+            workspaceParams.has("ownerId")) {
+            document.documentElement.classList.add("workspace-pending");
+        }
+    </script>
+    </head>
 
 <body class="vet-page">
 
@@ -38,6 +46,12 @@
     </aside>
 
     <main class="main-content">
+        <div id="workspaceLoading"
+             class="workspace-loading"
+             role="status"
+             hidden>
+            Loading workspace...
+        </div>
 
         <header class="page-header">
             <div>
@@ -118,8 +132,7 @@
             </div>
 
             <p id="remindersMessage" role="status">
-                Vaccination reminders will be displayed
-                after backend integration.
+Loading vaccination reminders...
             </p>
 
             <div class="table-wrapper">
@@ -130,7 +143,6 @@
                         <tr>
                             <th>Pet Name</th>
                             <th>Owner Name</th>
-                            <th>Owner ID</th>
                             <th>Vaccine</th>
                             <th>Due Date</th>
                             <th>Status</th>
@@ -160,8 +172,8 @@
             <label>Owner Name</label>
             <p id="reminderDetailOwner">—</p>
 
-            <label>Owner ID</label>
-            <p id="reminderDetailOwnerId">—</p>
+            <span class="field-label" hidden>Owner ID</span>
+            <p id="reminderDetailOwnerId" hidden>—</p>
 
             <label>Vaccine Name</label>
             <p id="reminderDetailVaccine">—</p>

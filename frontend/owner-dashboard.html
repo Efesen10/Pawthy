@@ -15,6 +15,9 @@
     </a>
     <div class="topbar-actions">
       <span id="owner-name-label" style="font-size:0.9rem; font-weight:700;"></span>
+      <button id="owner-help-btn" type="button" class="btn btn-secondary">
+  Help
+</button>
       <button id="theme-toggle" type="button" class="btn btn-secondary">Dark</button>
       <button id="logout-btn" type="button" class="btn btn-danger">Sign Out</button>
     </div>
@@ -135,12 +138,95 @@
           </form>
         </div>
 
-        <div class="card">
-          <h3 style="color:var(--primary); margin-bottom:12px;">Observation History</h3>
-          <div id="observations-list">
-            <p style="color:var(--muted);">Select a pet to view observations.</p>
-          </div>
-        </div>
+    <div class="health-history-column">
+
+  <!-- Health Analytics -->
+  <div class="card health-analytics-card">
+    <h3 class="health-section-title">Health Overview</h3>
+
+    <div class="form-group">
+      <label for="analytics-period">Time Period</label>
+      <select id="analytics-period" class="form-control">
+        <option value="7">Last 7 Days</option>
+        <option value="30">Last 30 Days</option>
+      </select>
+    </div>
+
+    <div class="health-stats-grid">
+      <div class="health-stat">
+        <span id="stat-logged-days">—</span>
+        <p>Logged Days</p>
+      </div>
+
+      <div class="health-stat">
+        <span id="stat-normal-days">—</span>
+        <p>Normal Days</p>
+      </div>
+
+      <div class="health-stat">
+        <span id="stat-concern-days">—</span>
+        <p>Concern Days</p>
+      </div>
+
+      <div class="health-stat">
+        <span id="stat-no-data-days">—</span>
+        <p>No Data</p>
+      </div>
+    </div>
+
+    <div class="health-analytics-section">
+      <h4>Observation Trend</h4>
+      <div id="observation-trend">
+        <p>Select a pet to view trends.</p>
+      </div>
+    </div>
+
+    <div class="health-analytics-section">
+      <h4>Symptom Frequency</h4>
+      <div id="symptom-frequency">
+        <p>Select a pet to view symptom frequency.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Observation History -->
+  <div class="card">
+    <h3 class="health-section-title">
+      Observation History
+    </h3>
+
+    <div class="form-group">
+      <label for="history-period">Filter by Date</label>
+      <select id="history-period" class="form-control">
+        <option value="all">All Entries</option>
+        <option value="7">Last 7 Days</option>
+        <option value="30">Last 30 Days</option>
+        <option value="custom">Custom Date Range</option>
+      </select>
+    </div>
+
+    <div id="history-custom-range" class="hidden">
+      <div class="form-group">
+        <label for="history-start-date">Start Date</label>
+        <input type="date" id="history-start-date"
+               class="form-control" />
+      </div>
+
+      <div class="form-group">
+        <label for="history-end-date">End Date</label>
+        <input type="date" id="history-end-date"
+               class="form-control" />
+      </div>
+    </div>
+
+    <div id="observations-list">
+      <p style="color:var(--muted);">
+        Select a pet to view observations.
+      </p>
+    </div>
+  </div>
+
+</div>
       </div>
     </section>
 
@@ -177,6 +263,27 @@
       </div>
     </section>
   </main>
+  <dialog id="owner-tour-dialog" aria-labelledby="tour-title">
+  <p id="tour-progress"></p>
+
+  <h2 id="tour-title">Guided tour</h2>
+
+  <p id="tour-description"></p>
+
+  <div class="tour-actions">
+    <button type="button" id="tour-skip" class="btn btn-secondary">
+      Skip
+    </button>
+
+    <button type="button" id="tour-back" class="btn btn-secondary">
+      Back
+    </button>
+
+    <button type="button" id="tour-next" class="btn btn-primary">
+      Next
+    </button>
+  </div>
+</dialog>
 
   <script type="module" src="js/owner.js"></script>
 </body>

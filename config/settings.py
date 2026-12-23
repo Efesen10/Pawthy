@@ -5,16 +5,14 @@ Django settings for config project.
 import os
 from pathlib import Path
 
+from django.core.management.utils import get_random_secret_key
 from dotenv import load_dotenv
 
 load_dotenv()
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-SECRET_KEY = os.environ.get(
-    "SECRET_KEY",
-    "django-insecure-du8lncrnf)7ykgpayp#xf0)up2!&=iwqk2%-gdg1vhb2oh+7*u",
-)
+SECRET_KEY = os.environ.get("SECRET_KEY") or get_random_secret_key()
 
 DEBUG = os.environ.get("DEBUG", "True") == "True"
 

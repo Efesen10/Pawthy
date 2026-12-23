@@ -7,6 +7,43 @@ const loginError = document.getElementById("loginError");
 if (loginForm) {
     loginButton.disabled = false;
 
+    const passwordInput = document.getElementById("password");
+    const togglePassword = document.createElement("button");
+
+    togglePassword.type = "button";
+    togglePassword.className = "vet-password-toggle";
+    togglePassword.textContent = "Show password";
+    togglePassword.setAttribute("aria-controls", "password");
+    togglePassword.setAttribute("aria-pressed", "false");
+
+    passwordInput.after(togglePassword);
+
+    togglePassword.addEventListener("click", () => {
+        const visible = passwordInput.type === "password";
+        passwordInput.type = visible ? "text" : "password";
+        togglePassword.textContent = visible
+            ? "Hide password" : "Show password";
+        togglePassword.setAttribute("aria-pressed", String(visible));
+    });
+
+    const emailInput = document.getElementById("email");
+
+    [emailInput, passwordInput].forEach(input => {
+        input.addEventListener("input", () => {
+            input.setCustomValidity("");
+        });
+
+        input.addEventListener("invalid", () => {
+            input.setCustomValidity(
+                input.validity.valueMissing
+                    ? (input === emailInput
+                        ? "Please enter your email address."
+                        : "Please enter your password.")
+                    : "Please enter a valid email address."
+            );
+        });
+    });
+
     loginForm.addEventListener("submit", async (event) => {
         event.preventDefault();
 
@@ -30,7 +67,11 @@ if (loginForm) {
 
             if (!response.ok) {
                 throw new Error(
-                    data.detail || "Login failed. Please try again."
+                    response.status === 429
+                        ? "Too many login attempts. Please try again later."
+                        : response.status >= 500
+                            ? "Service unavailable. Please try again later."
+                            : "Invalid email or password."
                 );
             }
 
@@ -138,10 +179,21 @@ async function apiRequest(path, options = {}) {
     });
 
     if (response.status === 401) {
+        const data = await response.json().catch(() => null);
+        const hadToken = Boolean(sessionStorage.getItem("pawthy_token"));
+
         sessionStorage.removeItem("pawthy_token");
         sessionStorage.removeItem("pawthy_role");
-        window.location.replace("login.html");
-        throw new Error("Session expired.");
+        sessionStorage.removeItem("pawthy_user");
+
+        const message = data?.detail === "Token expired."
+            ? "Your session has expired. Please log in again."
+            : "Your session is no longer valid. Please log in again.";
+
+        if (hadToken) alert(message);
+
+        window.location.replace("vet-login.html");
+        throw new Error(message);
     }
 
     const data = response.status === 204
@@ -149,8 +201,23 @@ async function apiRequest(path, options = {}) {
         : await response.json();
 
     if (!response.ok) {
+        const fieldErrors = Array.isArray(data?.errors)
+            ? data.errors.map(item => {
+                const field = String(item.field || "")
+                    .replace(/_/g, " ");
+                const label = field.charAt(0).toUpperCase()
+                    + field.slice(1);
+                return field === "non field errors"
+                    ? item.message
+                    : `${label}: ${item.message}`;
+            }).join(" ")
+            : "";
+
         throw new Error(
-            data?.detail || "The request could not be completed."
+            data?.code === "EMAIL_ALREADY_EXISTS"
+                ? "Email: An account with this email already exists."
+                : fieldErrors || data?.detail
+                    || "The request could not be completed."
         );
     }
 
@@ -182,7 +249,11 @@ if (
     let searchTimer;
     let requestNumber = 0;
 
-    function showPassword(data) {
+    function showPassword(data, created = false) {
+        passwordModal.querySelector("h2").textContent = created
+            ? "Owner Account Created Successfully"
+            : "Temporary Password Reset Successfully";
+
         document.getElementById("generatedOwnerId").textContent =
             data.owner.id;
 
@@ -246,6 +317,19 @@ if (
             }
         };
 
+        const viewButton = document.createElement("button");
+        viewButton.type = "button";
+        viewButton.textContent = "View Owner";
+
+        viewButton.onclick = () => {
+            const params = new URLSearchParams({
+                ownerId: owner.id
+            });
+            window.location.href =
+                `vet-pets.html?${params.toString()}`;
+        };
+
+        actionCell.appendChild(viewButton);
         actionCell.appendChild(resetButton);
         row.appendChild(actionCell);
         ownersTable.appendChild(row);
@@ -351,7 +435,7 @@ if (
             createModal.close();
             createForm.reset();
 
-            showPassword(data);
+            showPassword(data, true);
             loadOwners();
 
         } catch (error) {
@@ -408,7 +492,36 @@ if (
 
         petOwner.disabled = true;
 
+        const selectedOwnerId = new URLSearchParams(
+            window.location.search
+        ).get("ownerId");
+
         try {
+            if (selectedOwnerId !== null) {
+                if (!selectedOwnerId.trim()) {
+                    throw new Error("Invalid owner ID.");
+                }
+
+                const owner = await apiRequest(
+                    `/pet-owners/${encodeURIComponent(selectedOwnerId)}`
+                );
+
+                if (owner.id !== selectedOwnerId) {
+                    throw new Error("Invalid owner account.");
+                }
+
+                petOwner.replaceChildren(
+                    new Option(
+                        `${displayOwner(owner)}`,
+                        owner.id,
+                        true,
+                        true
+                    )
+                );
+
+                return;
+            }
+
             let cursor = null;
             const owners = [];
 
@@ -437,7 +550,7 @@ if (
             owners.forEach(owner => {
                 petOwner.add(
                     new Option(
-                        `${owner.full_name} (${owner.id})`,
+                        `${displayOwner(owner)}`,
                         owner.id
                     )
                 );
@@ -456,7 +569,7 @@ if (
             petError.textContent = error.message;
 
         } finally {
-            petOwner.disabled = false;
+            petOwner.disabled = selectedOwnerId !== null;
         }
     }
 
@@ -542,6 +655,17 @@ petForm.addEventListener("submit", async event => {
     event.preventDefault();
 
     petError.textContent = "";
+    const selectedOwnerId = new URLSearchParams(
+        window.location.search
+    ).get("ownerId");
+
+    if (!petOwner.value ||
+        (selectedOwnerId !== null &&
+         petOwner.value !== selectedOwnerId)) {
+        petError.textContent = "A valid pet owner is required.";
+        return;
+    }
+
     savePetButton.disabled = true;
 
     const payload = {
@@ -590,6 +714,70 @@ petForm.addEventListener("submit", async event => {
 });
 }
 /* CLINICAL RECORD MANAGEMENT */
+
+
+// Issue #82 - Workspace loading lifecycle
+let workspaceDataReady = false;
+let workspaceNavigationReady = false;
+let workspaceFailed = false;
+
+function finishWorkspaceLoading(error = null, navigation = false) {
+    const root = document.documentElement;
+    const loading = document.getElementById("workspaceLoading");
+
+    if (!loading || !root.classList.contains("workspace-pending")) return;
+
+    if (workspaceFailed) return;
+
+    if (error) {
+        workspaceFailed = true;
+        loading.textContent = "Unable to load workspace: " + error.message;
+        loading.setAttribute("role", "alert");
+
+        const retry = document.createElement("button");
+        retry.type = "button";
+        retry.textContent = "Retry";
+        retry.addEventListener("click", () => location.reload());
+        loading.append(document.createElement("br"), retry);
+        return;
+    }
+
+    if (navigation) workspaceNavigationReady = true;
+    else workspaceDataReady = true;
+
+    if (!workspaceDataReady || !workspaceNavigationReady) return;
+
+    loading.hidden = true;
+    root.classList.remove("workspace-pending");
+}
+
+async function getClinicalPetContext() {
+    const params = new URLSearchParams(window.location.search);
+    const ownerId = params.get("ownerId");
+    const petId = params.get("petId");
+
+    if (ownerId === null && petId === null) return null;
+
+    if (!ownerId?.trim() || !petId?.trim()) {
+        throw new Error("Invalid owner or pet ID.");
+    }
+
+    const owner = await apiRequest(
+        `/pet-owners/${encodeURIComponent(ownerId)}`
+    );
+
+    const pet = await apiRequest(
+        `/pets/${encodeURIComponent(petId)}`
+    );
+
+    if (owner.id !== ownerId ||
+        pet.id !== petId ||
+        pet.owner_id !== ownerId) {
+        throw new Error("Invalid owner-pet association.");
+    }
+
+    return { ownerId, petId, pet };
+}
 
 const clinicalForm = document.getElementById("createClinicalForm");
 
@@ -648,6 +836,23 @@ async function loadClinicalPets() {
     clinicalPet.replaceChildren(new Option("Select a pet", ""));
 
     try {
+        const context = await getClinicalPetContext();
+
+        if (context) {
+            clinicalPet.replaceChildren(
+                new Option(
+                    context.pet.name,
+                    context.petId,
+                    true,
+                    true
+                )
+            );
+
+            clinicalPet.disabled = true;
+            saveClinicalButton.disabled = false;
+            return;
+        }
+
         let cursor = null;
 
         do {
@@ -681,8 +886,21 @@ clinicalForm.addEventListener("submit", async event => {
     event.preventDefault();
     clinicalError.textContent = "";
 
+    if (saveClinicalButton.disabled) return;
+
     if (!clinicalPet.value) {
         clinicalError.textContent = "Please select a pet.";
+        return;
+    }
+
+    try {
+        const context = await getClinicalPetContext();
+
+        if (context && clinicalPet.value !== context.petId) {
+            throw new Error("Invalid pet selection.");
+        }
+    } catch (error) {
+        clinicalError.textContent = error.message;
         return;
     }
 
@@ -741,6 +959,43 @@ const p1Date = stamp => {
     return v.year+"-"+v.month+"-"+v.day;
 };
 const p1Time = stamp => new Date(stamp).toLocaleTimeString("en-GB", { timeZone: "Europe/Istanbul", hour: "2-digit", minute: "2-digit" });
+
+// Sprint 4 - Consistent display dates
+
+// Sprint 4 - Human-readable enum labels
+
+function displayOwner(owner) {
+    return owner.phone_number
+        ? `${owner.full_name} (${owner.phone_number})`
+        : owner.full_name;
+}
+
+function displayLabel(value) {
+    if (!value) return "—";
+    return String(value)
+        .toLowerCase()
+        .replaceAll("_", " ")
+        .replace(/\b[a-z]/g, letter => letter.toUpperCase());
+}
+
+function displayDate(value) {
+    if (!value) return "—";
+    const text = String(value);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(text)) {
+        return text.split("-").reverse().join(".");
+    }
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return "—";
+    return p1Date(date).split("-").reverse().join(".");
+}
+
+function displayDateTime(value) {
+    if (!value) return "—";
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return "—";
+    return displayDate(date) + " " + p1Time(date);
+}
+
 function p1Cell(row, text) { row.insertCell().textContent = text ?? "—"; }
 function p1Button(cell, label, action) {
     const button = document.createElement("button");
@@ -775,6 +1030,8 @@ if (vaccinationForm) {
     const message = field("vaccinationsMessage");
 
     let pets = [];
+    let petContext = null;
+    let contextReady = false;
     let records = [];
     let editing = null;
     let selectedRecord = null;
@@ -791,7 +1048,7 @@ if (vaccinationForm) {
             (!editing || r.id !== editing.id)
         ).forEach(r => {
             previous.add(new Option(
-                r.vaccine_name + " - " + r.administration_date,
+                r.vaccine_name + " - " + displayDate(r.administration_date),
                 r.id
             ));
         });
@@ -891,8 +1148,12 @@ if (vaccinationForm) {
             pet.add(new Option(p.name + " (" + p.owner_id + ")", p.id));
         });
 
+        if (petContext) {
+            pet.value = petContext.petId;
+        }
+
         loadCatalogue();
-        pet.disabled = !pets.length;
+        pet.disabled = Boolean(petContext) || !pets.length;
         selection.value = "manual";
         field("manualVaccineGroup").hidden = false;
         manual.required = true;
@@ -936,7 +1197,19 @@ if (vaccinationForm) {
 
     vaccinationForm.addEventListener("submit", async event => {
         event.preventDefault();
+
+        if (save.disabled) return;
+
         error.textContent = "";
+
+        if (!contextReady || !pet.value ||
+            !pets.some(p => p.id === pet.value) ||
+            (petContext && pet.value !== petContext.petId) ||
+            (editing && editing.pet_id !== pet.value)) {
+            error.textContent = "Invalid pet selection.";
+            return;
+        }
+
         save.disabled = true;
 
         const payload = {
@@ -989,8 +1262,8 @@ if (vaccinationForm) {
             vaccinationDetailId: record.id,
             vaccinationDetailPet: record.petName,
             vaccinationDetailName: record.vaccine_name,
-            vaccinationDetailDate: record.administration_date,
-            vaccinationDetailDue: record.next_due_date,
+            vaccinationDetailDate: displayDate(record.administration_date),
+            vaccinationDetailDue: displayDate(record.next_due_date),
             vaccinationDetailNotes: record.additional_notes
         };
 
@@ -1007,15 +1280,22 @@ if (vaccinationForm) {
 
         const filtered = records.filter(r =>
             [r.id, r.petName, r.vaccine_name,
-             r.administration_date, r.next_due_date]
+             r.administration_date, r.next_due_date,
+             displayDate(r.administration_date),
+             displayDate(r.next_due_date)]
                 .some(v => String(v || "").toLowerCase().includes(query))
         );
 
         filtered.forEach(record => {
             const row = table.insertRow();
 
-            [record.id, record.petName, record.vaccine_name,
-             record.administration_date, record.next_due_date]
+            (petContext
+                ? [record.vaccine_name,
+                   displayDate(record.administration_date),
+                   displayDate(record.next_due_date)]
+                : [record.petName, record.vaccine_name,
+                   displayDate(record.administration_date),
+                   displayDate(record.next_due_date)])
                 .forEach(value => {
                     row.insertCell().textContent = value || "—";
                 });
@@ -1040,7 +1320,48 @@ if (vaccinationForm) {
         field("createVaccinationButton").disabled = true;
 
         try {
-            pets = await fetchAll("/pets");
+            contextReady = false;
+            petContext = await getClinicalPetContext();
+
+            pets = petContext
+                ? [petContext.pet]
+                : await fetchAll("/pets");
+
+            if (petContext) {
+                const header =
+                    document.querySelector(".page-header");
+
+                header.querySelector("h1").textContent =
+                    `${petContext.pet.name} — Vaccinations`;
+
+                header.classList.add("pet-vaccination-header");
+
+                const panel = table.closest(".owners-panel");
+                panel.classList.add("pet-vaccination-panel");
+
+                table.closest("table")
+                    .querySelector("thead th").hidden = true;
+
+                if (!panel.querySelector(".pet-vaccination-title")) {
+                    const title = document.createElement("h2");
+                    title.className = "pet-vaccination-title";
+                    title.textContent = "Vaccinations";
+                    panel.prepend(title);
+                }
+
+                if (!header.querySelector(".pet-context-back")) {
+                    const back = document.createElement("a");
+                    back.className = "pet-context-back";
+
+                    back.href = `vet-pets.html?${new URLSearchParams({
+                        ownerId: petContext.ownerId,
+                        petId: petContext.petId
+                    })}`;
+
+                    back.textContent = "← Back to Pet Overview";
+                    header.querySelector("div").prepend(back);
+                }
+            }
             records = [];
 
             for (const p of pets) {
@@ -1056,6 +1377,7 @@ if (vaccinationForm) {
                 b.administration_date.localeCompare(a.administration_date)
             );
 
+            contextReady = true;
             search.disabled = false;
             field("createVaccinationButton").disabled = false;
             render();
@@ -1087,6 +1409,10 @@ if (vaccinationForm) {
                 );
             }
         } catch (err) {
+            contextReady = false;
+            pets = [];
+            records = [];
+            field("createVaccinationButton").disabled = true;
             table.replaceChildren();
             message.textContent = "Unable to load records: " + err.message;
         }
@@ -1105,7 +1431,7 @@ if (availabilityForm) {
     const endInput = document.getElementById("availabilityEnd");
     const error = document.getElementById("availabilityError");
 
-    let selectedDate = new Date();
+    let selectedDate = new Date(p1Date(new Date()) + "T12:00:00");
     let calendarView = "week";
 
     function formatDate(date) {
@@ -1125,19 +1451,122 @@ if (availabilityForm) {
         return addDays(date, -((date.getDay() + 6) % 7));
     }
 
-    function openAvailabilityModal(date, hour) {
+    function openAvailabilityModal(date, hour, window = null) {
         availabilityForm.reset();
         editingBlock = null;
         p1Field("availabilityModalTitle").textContent = "Add Time Block";
         error.textContent = "";
         dateInput.value = formatDate(date);
 
-        startInput.value = String(hour).padStart(2, "0") + ":00";
-        endInput.value = String(hour + 1).padStart(2, "0") + ":00";
+        startInput.value = window?.start || String(hour).padStart(2, "0") + ":00";
+        endInput.value = window?.end || (hour === 23 ? "23:59" : String(hour + 1).padStart(2, "0") + ":00");
 
         endInput.setCustomValidity("");
         modal.showModal();
     }
+
+
+    // Sprint 4 - Independent time block list
+    const blockedBody = p1Field("blockedTimeBody");
+    const blockedMessage = p1Field("blockedTimeMessage");
+    let blockedAscending = true;
+    let savedBlocks = [];
+    let blockedGeneration = 0;
+
+    function renderBlockedTime() {
+        blockedBody.replaceChildren();
+
+        const records = [...savedBlocks].sort((a,b) =>
+            (new Date(a.starts_at) - new Date(b.starts_at)) *
+            (blockedAscending ? 1 : -1)
+        );
+
+        blockedMessage.textContent = records.length
+            ? ""
+            : "No saved time blocks.";
+
+        records.forEach(item => {
+            const row = blockedBody.insertRow();
+            const first = p1Date(item.starts_at);
+            const last = p1Date(item.ends_at);
+
+            row.insertCell().textContent = displayDate(first) +
+                (first !== last ? " – " + displayDate(last) : "");
+
+            row.insertCell().textContent =
+                p1Time(item.starts_at) + "–" + p1Time(item.ends_at);
+
+            row.insertCell().textContent =
+                item.status === "AVAILABLE" ? "Available" : "Blocked";
+
+            const actions = row.insertCell();
+
+            if (!item.legacy && first === last) {
+                p1Button(actions, "Edit", () => {
+                    openAvailabilityModal(new Date(item.starts_at),9);
+                    editingBlock = item;
+                    p1Field("availabilityModalTitle").textContent = "Edit Time Block";
+                    dateInput.value = first;
+                    startInput.value = p1Time(item.starts_at);
+                    endInput.value = p1Time(item.ends_at);
+                    p1Field("availabilityStatus").value = item.status.toLowerCase();
+                });
+            }
+
+            p1Button(actions, "Remove", async () => {
+                if (!confirm("Remove this time block? Existing appointments are preserved.")) return;
+
+                try {
+                    await apiRequest(
+                        (item.legacy ? "/busy-times/" : "/availability/blocks/") + item.id,
+                        {method:"DELETE"}
+                    );
+                    await loadBlockedTime();
+                    await renderCalendar();
+                } catch(err) {
+                    blockedMessage.textContent = err.message;
+                }
+            });
+        });
+    }
+
+    async function loadBlockedTime() {
+        const generation = ++blockedGeneration;
+        blockedMessage.textContent = "Loading time blocks...";
+        blockedBody.replaceChildren();
+
+        try {
+            const [blocks, legacy] = await Promise.all([
+                p1All("/availability/blocks", {}),
+                p1All("/busy-times", {})
+            ]);
+
+            if (generation !== blockedGeneration) return;
+
+            savedBlocks = [
+                ...blocks.map(b => ({...b, legacy:false})),
+                ...legacy.map(b => ({...b, legacy:true, status:"BUSY"}))
+            ];
+
+            renderBlockedTime();
+        } catch(err) {
+            if (generation === blockedGeneration) {
+                blockedMessage.textContent = "Unable to load time blocks: " + err.message;
+            }
+        }
+    }
+
+    p1Field("sortBlockedTime").addEventListener("click", () => {
+        blockedAscending = !blockedAscending;
+        p1Field("sortBlockedTime").textContent =
+            blockedAscending ? "Date ↑" : "Date ↓";
+        renderBlockedTime();
+    });
+
+    p1Field("addBlockedTime").addEventListener("click", () => {
+        openAvailabilityModal(new Date(),9);
+        p1Field("availabilityStatus").value = "busy";
+    });
 
     let calendarGeneration = 0;
     let editingBlock = null;
@@ -1171,9 +1600,9 @@ if (availabilityForm) {
         const period = document.getElementById("calendarPeriod");
 
         period.textContent = dayCount === 7
-            ? days[0].toLocaleDateString("en-GB") +
+            ? displayDate(formatDate(days[0])) +
               " – " +
-              days[6].toLocaleDateString("en-GB")
+              displayDate(formatDate(days[6]))
             : firstDay.toLocaleDateString("en-GB", {
                 weekday: "long",
                 day: "numeric",
@@ -1181,87 +1610,117 @@ if (availabilityForm) {
                 year: "numeric"
             });
 
-        const table = document.createElement("table");
-        table.className = "availability-table";
-
-        const header = table.createTHead().insertRow();
-
-        const timeHeading = document.createElement("th");
-        timeHeading.textContent = "Time";
-        header.appendChild(timeHeading);
+        const grid = document.createElement("div");
+        grid.className = "compact-availability-grid";
+        grid.dataset.view = calendarView;
 
         days.forEach(day => {
-            const th = document.createElement("th");
+            const dateKey = formatDate(day);
+            const from = Date.parse(p1Stamp(dateKey, "00:00"));
+            const to = from + 86400000;
 
-            th.textContent = day.toLocaleDateString("en-GB", {
-                weekday: "short",
+            const segments = data.intervals.map(item => ({
+                status: item.status,
+                start: Math.max(from, Date.parse(item.starts_at)),
+                end: Math.min(to, Date.parse(item.ends_at))
+            })).filter(item => item.start < item.end)
+              .sort((a, b) => a.start - b.start);
+
+            const card = document.createElement("article");
+            card.className = "compact-availability-day";
+
+            const title = document.createElement("h3");
+            title.textContent = day.toLocaleDateString("en-GB", {
+                weekday: "long",
                 day: "numeric",
                 month: "short"
             });
+            card.appendChild(title);
 
-            header.appendChild(th);
+            const relevant = segments.filter(
+                item => item.status !== "CLOSED"
+            );
+
+            if (!relevant.length) {
+                const empty = document.createElement("p");
+                empty.textContent = segments.length
+                    ? "Clinic closed"
+                    : "Unavailable data";
+                card.appendChild(empty);
+            }
+
+            const visible = relevant.length
+                ? segments.filter(item =>
+                    item.end > relevant[0].start &&
+                    item.start < relevant[relevant.length - 1].end
+                )
+                : [];
+
+            visible.forEach(segment => {
+                const row = document.createElement("div");
+                row.className = "compact-availability-row";
+                row.dataset.status = segment.status;
+
+                const time = document.createElement("strong");
+                time.textContent =
+                    PawthyCalendar.clock(segment.start) + " – " +
+                    PawthyCalendar.displayEnd(segment.end);
+
+                const status = document.createElement("span");
+                status.textContent = segment.status === "BUSY"
+                    ? "Busy / Unavailable"
+                    : displayLabel(segment.status);
+
+                row.append(time, status);
+
+                const actions = document.createElement("div");
+                actions.className = "compact-availability-actions";
+
+                const blockWindow =
+                    PawthyCalendar.minuteWindow(segment);
+
+                if (blockWindow) {
+                    p1Button(actions, "Add Block", () =>
+                        openAvailabilityModal(day, 9, blockWindow)
+                    );
+                }
+
+                const appointmentWindow =
+                    segment.status === "AVAILABLE"
+                    ? PawthyCalendar.minuteWindow(segment, 30, 10)
+                    : null;
+
+                if (appointmentWindow) {
+                    p1Button(actions, "Appointment", () => {
+                        window.location.href =
+                            "vet-appointments.html?" +
+                            new URLSearchParams({
+                                date: dateKey,
+                                start: appointmentWindow.start,
+                                end: appointmentWindow.end
+                            });
+                    });
+                }
+
+                row.appendChild(actions);
+                card.appendChild(row);
+            });
+
+            grid.appendChild(card);
         });
 
-        const tbody = table.createTBody();
-
-        for (let hour = 0; hour < 24; hour++) {
-            const row = tbody.insertRow();
-
-            row.insertCell().textContent =
-                String(hour).padStart(2, "0") + ":00";
-
-            days.forEach(day => {
-                const cell = row.insertCell();
-
-                const button = document.createElement("button");
-                button.type = "button";
-                button.className = "calendar-slot";
-                const start = new Date(p1Stamp(formatDate(day), String(hour).padStart(2, "0") + ":00"));
-                const end = new Date(start.getTime() + 3600000);
-                const statuses = [...new Set(data.intervals.filter(i => new Date(i.starts_at) < end && new Date(i.ends_at) > start).map(i => i.status))];
-                button.textContent = statuses.join("/") || "CLOSED";
-                button.dataset.status = statuses.length === 1
-                    ? statuses[0]
-                    : statuses.length ? "MIXED" : "CLOSED";
-
-
-                button.setAttribute(
-                    "aria-label",
-                    "Add time block on " + formatDate(day) +
-                    " at " + hour + ":00"
-                );
-
-                button.addEventListener("click", () => {
-                    openAvailabilityModal(day, hour);
-
-                    if (hour === 23) {
-                        endInput.value = "23:59";
-                    }
-                });
-
-                cell.appendChild(button);
-
-                if (hour < 23 &&
-                    statuses.length === 1 &&
-                    statuses[0] === "AVAILABLE")
-                    p1Button(cell, "Appointment", () => {
-
-                    window.location.href = "vet-appointments.html?" + new URLSearchParams({date:formatDate(day),start:String(hour).padStart(2,"0")+":00"});
-                });
-            });
-        }
-
-        calendar.appendChild(table);
+        calendar.appendChild(grid);
         const events = document.createElement("div");
         data.events.forEach(item => {
             const line = document.createElement("p");
-            line.textContent = formatDate(new Date(item.starts_at)) + " " + p1Time(item.starts_at) + "–" + p1Time(item.ends_at)
-                + " " + item.status + (item.appointment ? " — " + item.appointment.owner_name : "");
+            line.textContent = displayDateTime(item.starts_at) + " – " + displayDateTime(item.ends_at)
+                + (item.kind === "AVAILABILITY_BLOCK" ? " — Configured block: " : " — ") + item.status
+                + (item.appointment ? " — " + item.appointment.owner_name : "");
             if (item.kind === "AVAILABILITY_BLOCK") {
                 const route=legacyIds.has(item.id)?"/busy-times/":"/availability/blocks/";
                 if (!legacyIds.has(item.id) && p1Date(item.starts_at)===p1Date(item.ends_at)) {
                     p1Button(line,"Edit block",()=>{
-                        openAvailabilityModal(new Date(item.starts_at),9);
+                        openAvailabilityModal(new Date(p1Date(item.starts_at) + "T12:00:00"),9);
                         editingBlock=item;
                         p1Field("availabilityModalTitle").textContent="Edit Time Block";
                         dateInput.value=p1Date(item.starts_at);
@@ -1272,7 +1731,7 @@ if (availabilityForm) {
                 }
                 p1Button(line, "Remove block", async () => {
                     if (!confirm("Remove this time block? Existing appointments are preserved.")) return;
-                    try { await apiRequest(route + item.id, {method:"DELETE"}); await renderCalendar(); }
+                    try { await apiRequest(route + item.id, {method:"DELETE"}); await loadBlockedTime(); await renderCalendar(); }
                     catch (err) { message.textContent = err.message; }
                 });
             }
@@ -1307,7 +1766,7 @@ if (availabilityForm) {
 
     document.getElementById("todayButton")
         .addEventListener("click", () => {
-            selectedDate = new Date();
+            selectedDate = new Date(p1Date(new Date()) + "T12:00:00");
             renderCalendar();
         });
 
@@ -1361,11 +1820,13 @@ if (availabilityForm) {
                 status:p1Field("availabilityStatus").value.toUpperCase()
             })});
             modal.close();
+            await loadBlockedTime();
             await renderCalendar();
         } catch (err) { error.textContent = err.message; }
         finally { saveBlock.disabled = false; }
     });
 
+    loadBlockedTime().catch(console.error);
     window.addEventListener("pawthy-schedule-updated", renderCalendar);
     renderCalendar();
 }
@@ -1389,6 +1850,352 @@ if (appointmentForm) {
     const detail = p1Field("appointmentDetailsModal");
     const filter = p1Field("appointmentStatusFilter");
     let editing = null, selected = null, petGeneration = 0;
+
+    // Sprint 4 - Appointment calendar
+    let appointmentDay = new Date(p1Date(new Date()) + "T12:00:00");
+    let scheduleGeneration = 0;
+
+    const layout = document.createElement("div");
+    layout.className = "pawthy-calendar-layout";
+
+    const mini = document.createElement("section");
+    mini.className = "pawthy-mini-calendar";
+
+    const schedule = document.createElement("section");
+    schedule.className = "appointment-day-schedule";
+
+    layout.append(mini, schedule);
+    const appointmentFilters = document.querySelector(".appointment-filters");
+    appointmentFilters.before(layout);
+
+    const historyHeading = document.createElement("h2");
+    historyHeading.textContent = "Appointment History & Search";
+    historyHeading.className = "appointment-history-heading";
+    appointmentFilters.before(historyHeading);
+
+    function dayKey(date) {
+        return date.getFullYear() + "-" +
+            String(date.getMonth() + 1).padStart(2, "0") + "-" +
+            String(date.getDate()).padStart(2, "0");
+    }
+
+    function renderAppointmentMonth() {
+        mini.replaceChildren();
+
+        const y = appointmentDay.getFullYear();
+        const m = appointmentDay.getMonth();
+
+        const heading = document.createElement("div");
+        heading.className = "mini-calendar-heading";
+
+        const month = document.createElement("select");
+        month.setAttribute("aria-label", "Calendar month");
+
+        for (let i = 0; i < 12; i++) {
+            month.add(new Option(
+                new Date(2000, i, 1).toLocaleString("en", {
+                    month: "long"
+                }), i
+            ));
+        }
+
+        month.value = m;
+
+        const year = document.createElement("select");
+        year.setAttribute("aria-label", "Calendar year");
+
+        const current = new Date().getFullYear();
+
+        for (let i = current - 100; i <= current + 20; i++) {
+            year.add(new Option(i, i));
+        }
+
+        year.value = y;
+
+        function changeMonth() {
+            const yy = Number(year.value);
+            const mm = Number(month.value);
+            const last = new Date(yy, mm + 1, 0).getDate();
+
+            appointmentDay = new Date(
+                yy, mm,
+                Math.min(appointmentDay.getDate(), last),
+                12
+            );
+
+            renderAppointmentMonth();
+            renderAppointmentSchedule();
+        }
+
+        month.addEventListener("change", changeMonth);
+        year.addEventListener("change", changeMonth);
+
+        function moveMonth(delta) {
+            const target = new Date(y,m+delta,1,12);
+            if (target.getFullYear() < current-100 ||
+                target.getFullYear() > current+20) return;
+
+            appointmentDay = new Date(
+                target.getFullYear(),
+                target.getMonth(),
+                Math.min(appointmentDay.getDate(),
+                    new Date(target.getFullYear(),
+                        target.getMonth()+1,0).getDate()),
+                12
+            );
+
+            renderAppointmentMonth();
+            renderAppointmentSchedule().catch(console.error);
+        }
+
+        const previous = document.createElement("button");
+        previous.type = "button";
+        previous.textContent = "‹";
+        previous.setAttribute("aria-label","Previous month");
+        previous.addEventListener("click",()=>moveMonth(-1));
+
+        const next = document.createElement("button");
+        next.type = "button";
+        next.textContent = "›";
+        next.setAttribute("aria-label","Next month");
+        next.addEventListener("click",()=>moveMonth(1));
+
+        heading.append(previous, month, year, next);
+        mini.appendChild(heading);
+
+        const grid = document.createElement("div");
+        grid.className = "mini-calendar-grid";
+
+        ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"].forEach(label => {
+            const cell = document.createElement("span");
+            cell.className = "mini-calendar-weekday";
+            cell.textContent = label;
+            grid.appendChild(cell);
+        });
+
+        const offset = (new Date(y,m,1).getDay() + 6) % 7;
+
+        for (let i = 0; i < offset; i++) {
+            grid.appendChild(document.createElement("span"));
+        }
+
+        const count = new Date(y,m+1,0).getDate();
+
+        for (let d = 1; d <= count; d++) {
+            const date = new Date(y,m,d,12);
+            const button = document.createElement("button");
+
+            button.type = "button";
+            button.textContent = d;
+            button.dataset.date = dayKey(date);
+
+            const active = d === appointmentDay.getDate();
+
+            button.classList.toggle("selected", active);
+            button.setAttribute("aria-pressed", String(active));
+            button.setAttribute("aria-label", dayKey(date));
+
+            button.classList.toggle(
+                "today",
+                dayKey(date) === p1Date(new Date())
+            );
+
+            button.addEventListener("click", () => {
+                appointmentDay = date;
+                renderAppointmentMonth();
+                renderAppointmentSchedule();
+            });
+
+            grid.appendChild(button);
+        }
+
+        mini.appendChild(grid);
+
+        const markerMessage = document.createElement("p");
+        markerMessage.className = "calendar-marker-message";
+        markerMessage.textContent = "Loading appointment dates...";
+        mini.appendChild(markerMessage);
+
+        const from = dayKey(new Date(y,m,1,12));
+        const to = dayKey(new Date(y,m+1,1,12));
+
+        p1All("/appointments",{
+            status:"CONFIRMED",
+            from:p1Stamp(from,"00:00"),
+            to:p1Stamp(to,"00:00")
+        }).then(rows=>{
+            if (!grid.isConnected) return;
+
+            const dates = new Set(rows.map(a=>p1Date(a.starts_at)));
+
+            grid.querySelectorAll("button[data-date]").forEach(button=>{
+                if (!dates.has(button.dataset.date)) return;
+
+                button.classList.add("has-appointment");
+                button.setAttribute("aria-label",
+                    button.dataset.date + ", confirmed appointment");
+            });
+
+            markerMessage.textContent = dates.size
+                ? "• Confirmed appointment"
+                : "No confirmed appointments this month.";
+
+        }).catch(()=>{
+            if (grid.isConnected) {
+                markerMessage.textContent =
+                    "Appointment dates could not be loaded.";
+            }
+        });
+
+        p1Button(mini, "Today", () => {
+            appointmentDay = new Date(
+                p1Date(new Date()) + "T12:00:00"
+            );
+            renderAppointmentMonth();
+            renderAppointmentSchedule();
+        });
+    }
+
+    async function renderAppointmentSchedule() {
+        const generation = ++scheduleGeneration;
+
+        schedule.replaceChildren();
+
+        const title = document.createElement("h2");
+        title.textContent = appointmentDay.toLocaleDateString(
+            "en-GB", {
+                weekday: "long",
+                day: "numeric",
+                month: "long",
+                year: "numeric"
+            }
+        );
+
+        schedule.appendChild(title);
+
+        const content = document.createElement("div");
+        content.textContent = "Loading schedule...";
+        schedule.appendChild(content);
+
+        try {
+            const data = await apiRequest(
+                "/veterinarian/calendar?" +
+                new URLSearchParams({
+                    view: "day",
+                    date: dayKey(appointmentDay)
+                })
+            );
+
+            if (generation !== scheduleGeneration) return;
+
+            content.replaceChildren();
+
+            const wrapper = document.createElement("div");
+            wrapper.className = "daily-schedule-wrapper";
+
+            const daily = document.createElement("table");
+            daily.className = "daily-schedule-table";
+
+            const header = daily.createTHead().insertRow();
+
+            ["Time", "Pet / Owner", "Reason", "Status", "Action"].forEach(label => {
+                const th = document.createElement("th");
+                th.textContent = label;
+                header.appendChild(th);
+            });
+
+            const body = daily.createTBody();
+            const appointments = data.events.filter(e => e.appointment);
+            const rows = [];
+
+            data.intervals.forEach(item => {
+                if (item.status === "CLOSED") return;
+
+                let ranges = [[
+                    new Date(item.starts_at).getTime(),
+                    new Date(item.ends_at).getTime()
+                ]];
+
+                appointments.forEach(event => {
+                    const a = new Date(event.starts_at).getTime();
+                    const b = new Date(event.ends_at).getTime();
+
+                    ranges = ranges.flatMap(([x,y]) => {
+                        if (b <= x || a >= y) return [[x,y]];
+                        return [[x,Math.min(a,y)],
+                                [Math.max(b,x),y]].filter(r=>r[1]>r[0]);
+                    });
+                });
+
+                ranges.forEach(([x,y]) => rows.push({
+                    starts_at: new Date(x).toISOString(),
+                    ends_at: new Date(y).toISOString(),
+                    status: item.status === "BUSY" ? "BLOCKED" : item.status
+                }));
+            });
+
+            rows.push(...appointments);
+            rows.sort((a,b)=>new Date(a.starts_at)-new Date(b.starts_at));
+
+            rows.forEach(item => {
+                const row = body.insertRow();
+                const a = item.appointment;
+
+                p1Cell(row,p1Time(item.starts_at)+" – "+p1Time(item.ends_at));
+
+                p1Cell(row,a
+                    ? a.pets.map(p=>p.pet_name).join(", ")+" / "+(a.owner_name || "—")
+                    : "—");
+
+                p1Cell(row,a?.visit_reason || "—");
+
+                const status = row.insertCell();
+                const badge = document.createElement("span");
+                badge.className = "daily-status";
+                badge.dataset.status = item.status;
+                badge.textContent = displayLabel(item.status);
+                status.appendChild(badge);
+
+                const action = row.insertCell();
+
+                const slot = item.status === "AVAILABLE"
+                    ? PawthyCalendar.minuteWindow({
+                        start: Date.parse(item.starts_at),
+                        end: Date.parse(item.ends_at)
+                    }, 30, 10)
+                    : null;
+
+                if (a) {
+                    p1Button(action,"View",()=>show(a));
+                } else if (slot) {
+                    p1Button(action,"Add",()=>{
+                        open(null,{
+                            date:p1Date(item.starts_at),
+                            start:slot.start,
+                            end:slot.end
+                        }).catch(console.error);
+                    });
+                } else {
+                    action.textContent = "—";
+                }
+            });
+
+            if (!rows.length) {
+                content.textContent = "No working hours or appointments for this day.";
+            } else {
+                wrapper.appendChild(daily);
+                content.appendChild(wrapper);
+            }
+
+        } catch (err) {
+            if (generation === scheduleGeneration) {
+                content.textContent = err.message;
+            }
+        }
+    }
+
+    renderAppointmentMonth();
+
     async function loadPets(selectedIds = []) {
         const generation = ++petGeneration;
         petSelect.replaceChildren();
@@ -1398,7 +2205,27 @@ if (appointmentForm) {
         try {
             const rows = await p1All("/pet-owners/" + encodeURIComponent(ownerSelect.value) + "/pets", {include_archived:"true"});
             if (generation !== petGeneration) return;
-            rows.filter(p => p.clinical_status === "ACTIVE").forEach(p => p1Option(petSelect,p.id,p.name,selectedIds.includes(p.id)));
+            const activePets = rows.filter(
+                p => p.clinical_status === "ACTIVE"
+            );
+
+            error.textContent = "";
+
+            if (!activePets.length) {
+                const empty = new Option(
+                    "No registered active pets for this owner.", ""
+                );
+                empty.disabled = true;
+                petSelect.add(empty);
+                error.textContent =
+                    "Select an owner with at least one active pet.";
+                return;
+            }
+
+            activePets.forEach(p =>
+                p1Option(petSelect,p.id,p.name,selectedIds.includes(p.id))
+            );
+
             petSelect.disabled = false;
             save.disabled = false;
         } catch (err) { if (generation === petGeneration) error.textContent = err.message; }
@@ -1406,7 +2233,7 @@ if (appointmentForm) {
     function show(a) {
         selected = a;
         const values = {Id:a.id, Owner:a.owner_name || a.owner_id, Pets:a.pets.map(p=>p.pet_name).join(", "),
-            Date:p1Date(a.starts_at), Start:p1Time(a.starts_at), End:p1Time(a.ends_at), Status:a.status,
+            Date:displayDate(a.starts_at), Start:p1Time(a.starts_at), End:p1Time(a.ends_at), Status:displayLabel(a.status),
             Reason:a.visit_reason, Notes:a.notes};
         Object.entries(values).forEach(([k,v])=>p1Field("appointmentDetail"+k).textContent=v || "—");
         p1Field("editAppointmentButton").disabled = a.status !== "CONFIRMED";
@@ -1414,9 +2241,20 @@ if (appointmentForm) {
         detail.showModal();
     }
     async function load() {
+        renderAppointmentMonth();
+        renderAppointmentSchedule();
         message.textContent = "Loading appointments…";
         table.replaceChildren();
         const filters = {};
+        const fromDate = p1Field("appointmentFrom").value;
+        const toDate = p1Field("appointmentTo").value;
+
+        if (fromDate && toDate && fromDate > toDate) {
+            message.textContent =
+                "From date cannot be later than To date.";
+            return;
+        }
+
         if (filter.value) filters.status = filter.value;
         if (p1Field("appointmentFrom").value) filters.from = p1Stamp(p1Field("appointmentFrom").value,"00:00");
         if (p1Field("appointmentTo").value) {
@@ -1428,21 +2266,21 @@ if (appointmentForm) {
             const rows = await p1All("/appointments",filters);
             rows.forEach(a=>{
                 const row=table.insertRow();
-                [a.id,a.owner_name || a.owner_id,a.pets.map(p=>p.pet_name).join(", "),p1Date(a.starts_at),p1Time(a.starts_at),p1Time(a.ends_at),a.status].forEach(v=>p1Cell(row,v));
+                [a.owner_name || a.owner_id,a.pets.map(p=>p.pet_name).join(", "),displayDate(a.starts_at),p1Time(a.starts_at),p1Time(a.ends_at),displayLabel(a.status)].forEach(v=>p1Cell(row,v));
                 p1Button(row.insertCell(),"Details",()=>show(a));
             });
             message.textContent = rows.length ? "" : "No appointments.";
         } catch (err) { message.textContent=err.message; }
     }
-    async function open(a = null) {
+    async function open(a = null, slot = null) {
         editing=a;
         appointmentForm.reset();
         error.textContent="";
         endInput.setCustomValidity("");
         p1Field("appointmentModalTitle").textContent=a ? "Edit appointment" : "Create appointment";
-        dateInput.value=a ? p1Date(a.starts_at) : p1Date(new Date());
-        startInput.value=a ? p1Time(a.starts_at) : "09:00";
-        endInput.value=a ? p1Time(a.ends_at) : "09:30";
+        dateInput.value=a ? p1Date(a.starts_at) : (slot?.date || dayKey(appointmentDay));
+        startInput.value=a ? p1Time(a.starts_at) : (slot?.start || "09:00");
+        endInput.value=a ? p1Time(a.ends_at) : (slot?.end || "09:30");
         reason.value=a?.visit_reason || "";
         notes.value=a?.notes || "";
         ownerSelect.replaceChildren();
@@ -1454,7 +2292,7 @@ if (appointmentForm) {
         modal.showModal();
         try {
             const rows=await p1All("/pet-owners");
-            rows.forEach(o=>p1Option(ownerSelect,o.id,o.full_name+" ("+o.id+")",o.id===a?.owner_id));
+            rows.forEach(o=>p1Option(ownerSelect,o.id,displayOwner(o),o.id===a?.owner_id));
             ownerSelect.disabled=!!a;
             if(a) await loadPets(a.pets.map(p=>p.pet_id));
         } catch(err) { error.textContent=err.message; }
@@ -1494,61 +2332,27 @@ if (appointmentForm) {
         finally{save.disabled=false;}
     });
     load();
-    const selectedSlot=new URLSearchParams(window.location.search);
-    if (/^\d{4}-\d{2}-\d{2}$/.test(selectedSlot.get("date")||"") && /^([01]\d|2[0-2]):[0-5]\d$/.test(selectedSlot.get("start")||"")) {
-        open().then(()=>{
-            dateInput.value=selectedSlot.get("date");
-            startInput.value=selectedSlot.get("start");
-            const [h,m]=startInput.value.split(":").map(Number);
-            const mins=h*60+m+30;
-            endInput.value=String(Math.floor(mins/60)).padStart(2,"0")+":"+String(mins%60).padStart(2,"0");
-        });
+    const selectedSlot = new URLSearchParams(window.location.search);
+    const slotDate = selectedSlot.get("date") || "";
+    const slotStart = selectedSlot.get("start") || "";
+    const slotEnd = selectedSlot.get("end") || "";
+    const clockPattern = /^([01]\d|2[0-3]):[0-5]\d$/;
+    if (/^\d{4}-\d{2}-\d{2}$/.test(slotDate) && clockPattern.test(slotStart)) {
+        const date = new Date(slotDate + "T12:00:00");
+        if (!Number.isNaN(date.getTime()) && dayKey(date) === slotDate) {
+            appointmentDay = date;
+            renderAppointmentMonth();
+            renderAppointmentSchedule().catch(console.error);
+            let end = slotEnd;
+            if (!clockPattern.test(end)) {
+                // Backwards-compatible with links created before exact slots.
+                const [h,m] = slotStart.split(":").map(Number);
+                const mins = Math.min(h*60+m+30, 23*60+59);
+                end = String(Math.floor(mins/60)).padStart(2,"0") + ":" + String(mins%60).padStart(2,"0");
+            }
+            open(null, { date: slotDate, start: slotStart, end }).catch(console.error);
+        }
     }
-}
-// Vaccination Reminders - US-10
-
-const remindersTable = document.getElementById("remindersTableBody");
-
-if (remindersTable) {
-    const modal=p1Field("reminderDetailsModal"), message=p1Field("remindersMessage"), filter=p1Field("reminderStatusFilter");
-    let rows=[], owners=new Map();
-    filter.disabled=false;
-    p1Field("reminderSearch").disabled=false;
-    let selectedReminder=null;
-    p1Option(filter,"DISCONTINUED","Discontinued");
-    function render() {
-        const query=p1Field("reminderSearch").value.toLowerCase();
-        remindersTable.replaceChildren();
-        const filtered=rows.filter(r=>(!filter.value||r.status===filter.value) && [r.pet_name,owners.get(r.owner_id),r.owner_id,r.vaccine_name].join(" ").toLowerCase().includes(query));
-        filtered.forEach(r=>{
-            const row=remindersTable.insertRow();
-            const owner=owners.get(r.owner_id)||r.owner_id;
-            [r.pet_name,owner,r.owner_id,r.vaccine_name,r.due_date,r.status].forEach(v=>p1Cell(row,v));
-            p1Button(row.insertCell(),"Details",()=>{
-                const values={Pet:r.pet_name,Owner:owner,OwnerId:r.owner_id,Vaccine:r.vaccine_name,Due:r.due_date,Status:r.status};
-                Object.entries(values).forEach(([k,v])=>p1Field("reminderDetail"+k).textContent=v||"—");
-                selectedReminder=r;
-                p1Field("recordReminderVaccination").disabled=["COMPLETED","DISCONTINUED"].includes(r.status);
-                modal.showModal();
-            });
-        });
-        message.textContent=filtered.length?"":"No vaccination reminders.";
-        for(const [id,status] of [["upcomingCount","UPCOMING"],["dueTodayCount","DUE_TODAY"],["overdueCount","OVERDUE"],["completedCount","COMPLETED"]])
-            p1Field(id).textContent=rows.filter(r=>r.status===status).length;
-    }
-    p1Field("closeReminderDetails").addEventListener("click",()=>modal.close());
-    p1Field("recordReminderVaccination").addEventListener("click",()=>{
-        if(selectedReminder) window.location.href="vet-vaccinations.html?"+new URLSearchParams({previous:selectedReminder.id,pet:selectedReminder.pet_id});
-    });
-    filter.addEventListener("change",render);
-    p1Field("reminderSearch").addEventListener("input",render);
-    (async()=>{
-        try{
-            const statuses=["UPCOMING","DUE_TODAY","OVERDUE","COMPLETED","DISCONTINUED"];
-            const [groups,ownerRows]=await Promise.all([Promise.all(statuses.map(status=>p1All("/vaccination-reminders",{status}))),p1All("/pet-owners")]);
-            rows=groups.flat().sort((a,b)=>a.due_date.localeCompare(b.due_date));owners=new Map(ownerRows.map(o=>[o.id,o.full_name]));render();
-        }catch(err){message.textContent=err.message;}
-    })();
 }
 // Shared Veterinarian Navigation
 
@@ -1559,13 +2363,9 @@ if (document.body.classList.contains("vet-page")) {
         const pages = [
             ["Dashboard", "vet-dashboard.html"],
             ["Pet Owners", "vet-owners.html"],
-            ["Pet Profiles", "vet-pets.html"],
-            ["Health Observations", "vet-observations.html"],
-            ["Clinical Records", "vet-clinical.html"],
-            ["Vaccinations", "vet-vaccinations.html"],
-            ["Vaccination Reminders", "vet-reminders.html"],
-            ["Clinic Availability", "vet-availability.html"],
-            ["Appointments", "vet-appointments.html"]
+            ["Clinic Reminders", "vet-reminders.html"],
+            ["Appointments", "vet-appointments.html"],
+            ["Clinic Availability", "vet-availability.html"]
         ];
 
         const currentPage =
@@ -1583,7 +2383,22 @@ if (document.body.classList.contains("vet-page")) {
             link.href = url;
             link.textContent = label;
 
-            if (currentPage === url) {
+            const petPages = [
+                "vet-pets.html",
+                "vet-observations.html",
+                "vet-clinical.html",
+                "vet-vaccinations.html"
+            ];
+
+            const scopedReminder =
+                currentPage === "vet-reminders.html" &&
+                new URLSearchParams(window.location.search).has("petId");
+
+            const activePage = petPages.includes(currentPage) || scopedReminder
+                ? "vet-owners.html"
+                : currentPage;
+
+            if (activePage === url) {
                 link.classList.add("active");
                 link.setAttribute("aria-current", "page");
             }
@@ -1601,9 +2416,9 @@ if (document.body.classList.contains("vet-page")) {
 if (document.getElementById("dashboardSection")) {
 
     const quickActions = {
-        "create-pet": "vet-pets.html?create=1",
-        "create-record": "vet-clinical.html?create=1",
-        "create-vaccination": "vet-vaccinations.html?create=1"
+        "create-pet": "vet-owners.html",
+        "create-record": "vet-owners.html",
+        "create-vaccination": "vet-owners.html"
     };
 
     Object.entries(quickActions).forEach(([action, url]) => {
@@ -1688,7 +2503,23 @@ function openPetEditor(pet) {
     editPetForm.reset();
 
     field("editPetId").value = pet.id;
-    field("editPetOwner").value = pet.owner_id;
+    const ownerField = field("editPetOwner");
+    ownerField.value = "Loading owner...";
+
+    apiRequest(`/pet-owners/${encodeURIComponent(pet.owner_id)}`)
+        .then(owner => {
+            if (field("editPetId").value !== pet.id) return;
+            if (owner.id !== pet.owner_id) {
+                ownerField.value = "Unable to verify owner";
+                return;
+            }
+            ownerField.value = displayOwner(owner);
+        })
+        .catch(() => {
+            if (field("editPetId").value === pet.id) {
+                ownerField.value = "Unable to load owner";
+            }
+        });
     field("editPetName").value = pet.name;
     field("editPetSpecies").value = pet.species_code.toLowerCase();
 
@@ -2090,62 +2921,92 @@ if (workingHoursForm) {
     });
 
     let weeklyPeriods = [];
+    let weeklyReady = false;
     const weeklySave = p1Field("saveWorkingHoursButton");
+    const summary = p1Field("workingHoursSummary");
+
     async function loadWeekly() {
-        const data = await apiRequest("/veterinarian/schedule");
-        weeklyPeriods = data.periods;
-        p1Field("workingHoursSummary").textContent = weeklyPeriods.length
-            ? weeklyPeriods.map(p => days[p.day_of_week-1] + " " + p.start_time + "–" + p.end_time).join("; ")
-            : "No recurring opening hours configured.";
-    }
-    loadWeekly().catch(err => p1Field("workingHoursSummary").textContent = err.message);
-    document.getElementById("editWorkingHoursButton").addEventListener("click", async () => {
+        weeklyReady = false;
         weeklySave.disabled = true;
-        modal.showModal();
+
+        days.forEach(day => {
+            p1Field(day+"Open").disabled = true;
+            p1Field(day+"Start").disabled = true;
+            p1Field(day+"End").disabled = true;
+        });
+
         try {
-            await loadWeekly();
+            const data = await apiRequest("/veterinarian/schedule");
+            weeklyPeriods = data.periods;
+
             if (new Set(weeklyPeriods.map(p=>p.day_of_week)).size !== weeklyPeriods.length) {
-                error.textContent = "Multiple periods per day exist. This form cannot safely replace them; use the API.";
+                summary.textContent = "Multiple working periods exist. Editing is disabled to preserve your schedule.";
                 return;
             }
-            days.forEach((day,index)=>{
-                const period=weeklyPeriods.find(p=>p.day_of_week===index+1);
-                p1Field(day+"Open").checked=!!period;
-                p1Field(day+"Start").value=period?.start_time||"";
-                p1Field(day+"End").value=period?.end_time||"";
-                p1Field(day+"Open").dispatchEvent(new Event("change"));
+
+            days.forEach((day,index) => {
+                const period = weeklyPeriods.find(p=>p.day_of_week===index+1);
+                const open = p1Field(day+"Open");
+                open.disabled = false;
+                open.checked = !!period;
+                p1Field(day+"Start").value = period?.start_time || "";
+                p1Field(day+"End").value = period?.end_time || "";
+                open.dispatchEvent(new Event("change"));
             });
-            weeklySave.disabled=false;
-        } catch(err) {error.textContent=err.message;}
+
+            weeklyReady = true;
+            weeklySave.disabled = false;
+            summary.textContent = "Select your working days and opening hours.";
+        } catch(err) {
+            summary.textContent = "Unable to load working hours: " + err.message;
+        }
+    }
+
+    loadWeekly().catch(console.error);
+
+    p1Field("cancelWorkingHoursButton").addEventListener("click", () => {
+        error.textContent = "";
+        loadWeekly().catch(console.error);
     });
-
-    document.getElementById("cancelWorkingHoursButton")
-        .addEventListener("click", () => {
-
-            workingHoursForm.reset();
-
-            days.forEach(day => {
-
-                document.getElementById(day + "Open")
-                    .dispatchEvent(new Event("change"));
-
-            });
-
-            error.textContent = "";
-            modal.close();
-
-        });
 
     workingHoursForm.addEventListener("submit", async event => {
         event.preventDefault();
-        if (!validateWorkingHours() || !workingHoursForm.reportValidity()) return;
-        weeklySave.disabled=true;
+
+        if (!weeklyReady || weeklySave.disabled ||
+            !validateWorkingHours() ||
+            !workingHoursForm.reportValidity()) return;
+
+        weeklySave.disabled = true;
+
         try {
-            const periods=days.flatMap((day,index)=>p1Field(day+"Open").checked?[{day_of_week:index+1,start_time:p1Field(day+"Start").value,end_time:p1Field(day+"End").value}]:[]);
-            await apiRequest("/veterinarian/schedule",{method:"PUT",body:JSON.stringify({timezone:"Europe/Istanbul",periods})});
-            modal.close();await loadWeekly();window.dispatchEvent(new Event("pawthy-schedule-updated"));
-        }catch(err){error.textContent=err.message;}
-        finally{weeklySave.disabled=false;}
+            const periods = days.flatMap((day,index) =>
+                p1Field(day+"Open").checked ? [{
+                    day_of_week:index+1,
+                    start_time:p1Field(day+"Start").value,
+                    end_time:p1Field(day+"End").value
+                }] : []
+            );
+
+            await apiRequest("/veterinarian/schedule", {
+                method:"PUT",
+                body:JSON.stringify({
+                    timezone:"Europe/Istanbul",
+                    periods
+                })
+            });
+
+            await loadWeekly();
+
+            if (weeklyReady) {
+                summary.textContent = "Working hours saved successfully.";
+            }
+
+            window.dispatchEvent(new Event("pawthy-schedule-updated"));
+        } catch(err) {
+            error.textContent = err.message;
+        } finally {
+            weeklySave.disabled = !weeklyReady;
+        }
     });
 
 }
@@ -2245,6 +3106,61 @@ if (clinicContactForm) {
 // Shared Pawthy theme
 const savedTheme = localStorage.getItem("pawthy_theme") || "light";
 document.documentElement.setAttribute("data-theme", savedTheme);
+
+if (document.body.classList.contains("vet-page")) {
+    const logoutButton = document.querySelector("#logoutButton, #signOutButton");
+
+    if (logoutButton) {
+        const themeButton = document.createElement("button");
+        themeButton.id = "theme-toggle";
+        themeButton.type = "button";
+        themeButton.className = "vet-theme-toggle";
+        themeButton.setAttribute("aria-label", "Switch color theme");
+
+        const profile = document.querySelector(".user-profile");
+        const header = document.querySelector(".page-header");
+
+        const headerActions = document.createElement("div");
+        headerActions.className = "vet-header-actions";
+        headerActions.appendChild(themeButton);
+
+        if (!location.pathname.endsWith("vet-dashboard.html")) {
+            const dashboardLink = document.createElement("a");
+            dashboardLink.href = "vet-dashboard.html";
+            dashboardLink.className = "vet-dashboard-link";
+            dashboardLink.textContent = "← Dashboard";
+            headerActions.appendChild(dashboardLink);
+        }
+
+        if (profile) {
+            profile.prepend(headerActions);
+        } else if (header) {
+            header.before(headerActions);
+        } else {
+            const main = document.querySelector("main");
+            if (main) main.prepend(headerActions);
+            else document.body.prepend(headerActions);
+        }
+
+        function updateThemeLabel() {
+            const dark = document.documentElement.dataset.theme === "dark";
+            const label = dark ? "Switch to light mode" : "Switch to dark mode";
+            themeButton.title = label;
+            themeButton.setAttribute("aria-label", label);
+        }
+
+        new MutationObserver(updateThemeLabel).observe(
+            document.documentElement,
+            { attributes: true, attributeFilter: ["data-theme"] }
+        );
+
+        updateThemeLabel();
+
+        import("./auth.js").then(({ initTheme }) => {
+            initTheme("theme-toggle");
+        });
+    }
+}
 /* PET PROFILE LIST */
 
 const petsTable = document.getElementById("petsTableBody");
@@ -2252,6 +3168,10 @@ const petsTable = document.getElementById("petsTableBody");
 if (petsTable) {
     const petsMessage = document.getElementById("petsMessage");
     const petSearch = document.getElementById("petSearch");
+
+    const ownerId = new URLSearchParams(
+        window.location.search
+    ).get("ownerId");
 
     let allPets = [];
 
@@ -2272,14 +3192,12 @@ if (petsTable) {
             const row = document.createElement("tr");
 
             const values = [
-                pet.id,
                 pet.name,
                 pet.species_code === "OTHER"
-                    ? pet.other_species_name
-                    : pet.species_code,
+                    ? (pet.other_species_name || "Other")
+                    : displayLabel(pet.species_code),
                 pet.breed || "—",
-                pet.sex,
-                pet.owner_id
+                displayLabel(pet.sex)
             ];
 
             values.forEach(value => {
@@ -2296,6 +3214,21 @@ if (petsTable) {
     openPetEditor(pet);
 });
 
+            const viewButton = document.createElement("button");
+            viewButton.type = "button";
+            viewButton.textContent = "View Pet";
+
+            viewButton.onclick = () => {
+                const params = new URLSearchParams({
+                    ownerId: pet.owner_id,
+                    petId: pet.id
+                });
+
+                window.location.href =
+                    `vet-pets.html?${params.toString()}`;
+            };
+
+            actions.appendChild(viewButton);
             actions.appendChild(editButton);
             row.appendChild(actions);
             petsTable.appendChild(row);
@@ -2310,7 +3243,214 @@ if (petsTable) {
         petsMessage.textContent = "Loading pets...";
         petSearch.disabled = true;
 
+        const petId = new URLSearchParams(
+            window.location.search
+        ).get("petId");
+
+        const registerButton =
+            document.getElementById("createPetButton");
+
+        if (ownerId !== null || petId !== null) {
+            registerButton.disabled = true;
+        }
+
         try {
+            if (petId !== null) {
+                if (!ownerId?.trim() || !petId.trim()) {
+                    throw new Error("Invalid owner or pet ID.");
+                }
+
+                const owner = await apiRequest(
+                    `/pet-owners/${encodeURIComponent(ownerId)}`
+                );
+
+                const pet = await apiRequest(
+                    `/pets/${encodeURIComponent(petId)}`
+                );
+
+                if (owner.id !== ownerId ||
+                    pet.id !== petId ||
+                    pet.owner_id !== ownerId) {
+                    throw new Error(
+                        "This pet does not belong to the selected owner."
+                    );
+                }
+
+                const header =
+                    document.querySelector(".page-header");
+
+                header.querySelector("h1").textContent =
+                    "Pet Profile";
+
+                header.querySelector("p").textContent =
+                    "Manage pet details and health records.";
+
+                const back = document.createElement("a");
+                back.href = `vet-pets.html?${new URLSearchParams({ownerId})}`;
+                back.textContent = "← Back to Owner";
+                back.hidden = true;
+
+                header.querySelector("div").prepend(back);
+
+                registerButton.hidden = true;
+                petSearch.hidden = true;
+
+                const navigation = document.createElement("div");
+                navigation.className = "pet-context-navigation";
+
+                const pages = [
+                    ["Health Observations", "vet-observations.html"],
+                    ["Clinical Records", "vet-clinical.html"],
+                    ["Vaccinations", "vet-vaccinations.html"],
+                    ["Reminders", "vet-reminders.html"]
+                ];
+
+                pages.forEach(([label, page]) => {
+                    const button = document.createElement("button");
+                    button.type = "button";
+                    button.textContent = label;
+
+                    button.onclick = () => {
+                        const params = new URLSearchParams({
+                            ownerId,
+                            petId
+                        });
+
+                        window.location.href =
+                            `${page}?${params.toString()}`;
+                    };
+
+                    navigation.appendChild(button);
+                });
+
+                const layout = document.createElement("section");
+                layout.className = "pet-overview-layout pet-profile-overview";
+
+                const overview = document.createElement("div");
+                overview.className = "pet-overview-active";
+                overview.textContent = "Overview";
+                overview.setAttribute("aria-current", "page");
+                navigation.prepend(overview);
+
+                const card = document.createElement("article");
+                card.className = "pet-overview-card";
+
+                const heading = document.createElement("h2");
+                heading.textContent = pet.name;
+                card.appendChild(heading);
+
+                const subtitle = document.createElement("p");
+                subtitle.className = "pet-overview-subtitle";
+                subtitle.textContent = "Pet Profile";
+                card.appendChild(subtitle);
+
+                const details = document.createElement("dl");
+                details.className = "pet-overview-details";
+
+                const fields = [
+                    ["Pet Owner", owner.full_name],
+                    ["Species", pet.species_code === "OTHER"
+                        ? (pet.other_species_name || "Other")
+                        : displayLabel(pet.species_code)],
+                    ["Breed", pet.breed],
+                    ["Sex", displayLabel(pet.sex)],
+                    ["Life Stage", displayLabel(pet.life_stage)],
+                    ["Birth Date", displayDate(pet.date_of_birth)],
+                    ["Birth Date Type", displayLabel(pet.birth_date_accuracy)],
+                    ["Microchipped", displayLabel(pet.microchip_status)]
+                ];
+
+                fields.forEach(([label, value]) => {
+                    const item = document.createElement("div");
+                    const term = document.createElement("dt");
+                    const description = document.createElement("dd");
+
+                    term.textContent = label;
+                    description.textContent = value || "—";
+
+                    item.append(term, description);
+                    details.appendChild(item);
+                });
+
+
+
+                const edit = document.createElement("button");
+                edit.type = "button";
+                edit.className = "pet-overview-edit";
+                edit.textContent = "Edit Profile";
+                edit.addEventListener("click", () => openPetEditor(pet));
+
+                card.appendChild(edit);
+                card.appendChild(navigation);
+
+                const content = document.createElement("article");
+                content.className = "pet-workspace-content";
+
+                const title = document.createElement("h2");
+                title.textContent = "Overview";
+
+
+
+                content.append(title, details);
+                layout.append(card, content);
+
+                header.after(layout);
+
+                allPets = [pet];
+                renderPets();
+
+                petsTable.closest(".owners-panel").hidden = true;
+                finishWorkspaceLoading();
+
+                const editParams = new URLSearchParams(window.location.search);
+
+                if (editParams.get("edit") === "1") {
+                    editParams.delete("edit");
+                    window.history.replaceState(
+                        window.history.state,
+                        "",
+                        window.location.pathname + "?" + editParams.toString()
+                    );
+                    openPetEditor(pet);
+                }
+
+                return;
+            }
+
+            if (ownerId !== null) {
+                if (!ownerId.trim()) {
+                    throw new Error("Invalid owner ID.");
+                }
+
+                const owner = await apiRequest(
+                    `/pet-owners/${encodeURIComponent(ownerId)}`
+                );
+
+                if (owner.id !== ownerId) {
+                    throw new Error("Invalid owner account.");
+                }
+
+                const header = document.querySelector(".page-header");
+
+                header.querySelector("h1").textContent =
+                    owner.full_name;
+
+                header.querySelector("p").textContent =
+                    "Associated Pets";
+
+                const details = document.createElement("p");
+                details.textContent =
+                    `Owner ID: ${owner.id} | Phone: ${owner.phone_number} | Email: ${owner.email || "—"}`;
+
+                header.querySelector("div").appendChild(details);
+
+                const back = document.createElement("a");
+                back.href = "vet-owners.html";
+                back.className = "pet-workspace-back";
+                back.textContent = "← Back to Pet Owners";
+                header.querySelector("div").prepend(back);
+            }
+
             let cursor = null;
             const pets = [];
 
@@ -2324,7 +3464,9 @@ if (petsTable) {
                 }
 
                 const data = await apiRequest(
-                    `/pets?${params.toString()}`
+                    ownerId
+                        ? `/pet-owners/${encodeURIComponent(ownerId)}/pets?${params.toString()}`
+                        : `/pets?${params.toString()}`
                 );
 
                 pets.push(...data.items);
@@ -2333,11 +3475,14 @@ if (petsTable) {
             } while (cursor);
 
             allPets = pets;
+            registerButton.disabled = false;
             petSearch.disabled = false;
             renderPets();
+            finishWorkspaceLoading();
 
         } catch (error) {
             petsMessage.textContent = error.message;
+            finishWorkspaceLoading(error);
         }
     }
 
@@ -2449,15 +3594,9 @@ function setupBirthDateSelectors(inputId, containerId) {
     container.append(year, month, day);
 }
 
-setupBirthDateSelectors(
-    "petBirthDate",
-    "petBirthDateSelectors"
-);
 
-setupBirthDateSelectors(
-    "editPetBirthDate",
-    "editPetBirthDateSelectors"
-);
+
+
 /* HEALTH OBSERVATIONS API */
 
 const observationsTable = document.getElementById("observationsTableBody");
@@ -2499,11 +3638,7 @@ if (observationsTable) {
     }
 
     function formatDate(value) {
-        return value
-            ? new Date(value).toLocaleString("en-GB", {
-                timeZone: "Europe/Istanbul"
-            })
-            : "—";
+        return displayDateTime(value);
     }
 
     function formatSymptoms(observation) {
@@ -2513,8 +3648,7 @@ if (observationsTable) {
 
         return (observation.observations || [])
             .map(item => {
-                const name = item.symptom_code
-                    .replaceAll("_", " ");
+                const name = displayLabel(item.symptom_code);
 
                 return item.custom_description
                     ? `${name}: ${item.custom_description}`
@@ -2541,12 +3675,217 @@ if (observationsTable) {
         field("observationDetailsModal").showModal();
     }
 
+
+    const analytics = document.getElementById("observationAnalytics");
+    const frequencyChart = document.getElementById("symptomFrequencyChart");
+    const timelineChart = document.getElementById("symptomTimelineChart");
+    const symptomSelect = document.getElementById("analyticsSymptom");
+
+    const chartColors = [
+        "#729D79", "#D6A56D", "#779CB9",
+        "#B78DA7", "#D18479", "#83B7AD",
+        "#A59AC9", "#B4B66C"
+    ];
+
+    let statistics = null;
+
+    function renderFrequency() {
+        frequencyChart.replaceChildren();
+
+        const items = statistics.symptom_frequency;
+        const total = items.reduce((sum, item) => sum + item.count, 0);
+
+        if (!total) {
+            frequencyChart.textContent = "No reported symptoms in this period.";
+            return;
+        }
+
+        let offset = 0;
+        const segments = items.map((item, index) => {
+            const start = offset;
+            offset += item.count / total * 100;
+            return `${chartColors[index % chartColors.length]} ${start}% ${offset}%`;
+        });
+
+        const donut = document.createElement("div");
+        donut.className = "symptom-donut";
+        donut.style.background = `conic-gradient(${segments.join(",")})`;
+
+        const center = document.createElement("div");
+        center.className = "symptom-donut-center";
+        center.textContent = `${total} symptom-days`;
+        donut.appendChild(center);
+
+        const legend = document.createElement("div");
+        legend.className = "analytics-legend";
+
+        items.forEach((item, index) => {
+            const line = document.createElement("div");
+            const dot = document.createElement("span");
+            dot.className = "analytics-dot";
+            dot.style.background = chartColors[index % chartColors.length];
+
+            const label = document.createElement("span");
+            label.textContent = `${item.display_name}: ${item.count}`;
+
+            line.append(dot, label);
+            legend.appendChild(line);
+        });
+
+        frequencyChart.append(donut, legend);
+    }
+
+    function renderTimeline() {
+        timelineChart.replaceChildren();
+        if (!statistics) return;
+
+        const selected = symptomSelect.value;
+        const weeks = new Map();
+
+        statistics.symptom_timeline.forEach(item => {
+            if (selected && item.symptom_code !== selected) return;
+
+            const date = new Date(item.date + "T12:00:00Z");
+            date.setUTCDate(date.getUTCDate() - (date.getUTCDay() + 6) % 7);
+            const week = date.toISOString().slice(0, 10);
+
+            weeks.set(week, (weeks.get(week) || 0) + item.reported_count);
+        });
+
+        if (!weeks.size) {
+            timelineChart.textContent = "No reported symptoms for this selection.";
+            return;
+        }
+
+        const maximum = Math.max(...weeks.values(), 1);
+        const bars = document.createElement("div");
+        bars.className = "analytics-bars";
+
+        [...weeks.entries()].sort(([a], [b]) => String(a).localeCompare(String(b))).forEach(([week, count]) => {
+            const column = document.createElement("div");
+            column.className = "analytics-column";
+
+            const value = document.createElement("span");
+            value.textContent = count;
+
+            const bar = document.createElement("div");
+            bar.className = "analytics-bar";
+            bar.style.height = `${count / maximum * 120}px`;
+
+            const label = document.createElement("span");
+            label.textContent = week.split("-").reverse().join(".");
+
+            column.append(value, bar, label);
+            bars.appendChild(column);
+        });
+
+        timelineChart.appendChild(bars);
+    }
+
+    async function loadObservationAnalytics(pet, filters, generation, observations) {
+        if (!analytics) return;
+
+        analytics.hidden = false;
+        frequencyChart.textContent = "Loading statistics...";
+        timelineChart.textContent = "Loading statistics...";
+        symptomSelect.disabled = true;
+        statistics = null;
+
+        try {
+            const today = p1Date(new Date());
+            const dates = observations
+                .map(item => p1Date(item.observed_at))
+                .filter(Boolean)
+                .sort();
+
+            const end = filters.to_date ||
+                [today, filters.from_date, dates[dates.length - 1]]
+                    .filter(Boolean).sort((a, b) => a.localeCompare(b)).pop();
+
+            const start = filters.from_date ||
+                dates[0] || end;
+
+            if (start > end) {
+                throw new Error("Please select a valid statistics date range.");
+            }
+
+
+            const rangeLabel = document.getElementById("analyticsDateRange");
+            rangeLabel.textContent =
+                "Statistics period: " +
+                start.split("-").reverse().join(".") +
+                " – " +
+                end.split("-").reverse().join(".") +
+                ". Unrecorded days are unknown.";
+
+            const params = new URLSearchParams({
+                from_date: start,
+                to_date: end
+            });
+
+            const data = await apiRequest(
+                `/pets/${encodeURIComponent(pet.id)}/observation-statistics?${params}`
+            );
+
+            if (generation !== requestId) return;
+
+            statistics = data;
+
+            symptomSelect.replaceChildren(new Option("All symptoms", ""));
+
+            data.symptom_frequency.forEach(item => {
+                symptomSelect.add(new Option(item.display_name, item.symptom_code));
+            });
+
+            symptomSelect.disabled = !data.symptom_frequency.length;
+
+            renderFrequency();
+            renderTimeline();
+
+        } catch (error) {
+            if (generation !== requestId) return;
+
+            statistics = null;
+            frequencyChart.textContent = error.message || "Unable to load statistics.";
+            timelineChart.textContent = "Statistics unavailable.";
+        }
+    }
+
+    symptomSelect?.addEventListener("change", renderTimeline);
+
     async function loadObservations() {
         const currentRequest = ++requestId;
 
         observationsTable.replaceChildren();
+        if (analytics) analytics.hidden = true;
+        const rangeLabel = document.getElementById("analyticsDateRange");
+        if (rangeLabel) rangeLabel.textContent = "";
+        statistics = null;
 
         const pet = pets.find(p => p.id === petSelect.value);
+
+        if (pet && petSelect.disabled &&
+            new URLSearchParams(window.location.search).get("petId") === pet.id) {
+
+            const panel = observationsTable.closest(".owners-panel");
+
+            panel.classList.add("pet-observation-panel");
+
+            document.querySelector(".page-header")
+                .classList.add("pet-observation-header");
+
+            petSelect.closest(".filter-group").hidden = true;
+
+            observationsTable.closest("table")
+                .querySelectorAll("thead th")[1].hidden = true;
+
+            if (!panel.querySelector(".pet-observation-title")) {
+                const title = document.createElement("h2");
+                title.className = "pet-observation-title";
+                title.textContent = "Health Observations";
+                panel.prepend(title);
+            }
+        }
 
         if (!pet) {
             message.textContent = "Please select a pet.";
@@ -2580,13 +3919,17 @@ if (observationsTable) {
 
             if (currentRequest !== requestId) return;
 
+            loadObservationAnalytics(
+                pet, filters, currentRequest, observations
+            ).catch(console.error);
+
             observations.forEach(observation => {
                 const row = document.createElement("tr");
 
                 const values = [
                     formatDate(observation.observed_at),
-                    pet.name,
-                    pet.owner_id,
+                    ...(observationsTable.closest(".pet-observation-panel")
+                        ? [] : [pet.name]),
                     formatSymptoms(observation),
                     observation.notes || "—"
                 ];
@@ -2628,7 +3971,50 @@ if (observationsTable) {
         message.textContent = "Loading pets...";
 
         try {
-            pets = await fetchAll("/pets");
+            const params = new URLSearchParams(
+                window.location.search
+            );
+
+            const ownerId = params.get("ownerId");
+            const petId = params.get("petId");
+            const scoped = ownerId !== null || petId !== null;
+
+            if (scoped) {
+                if (!ownerId?.trim() || !petId?.trim()) {
+                    throw new Error("Invalid owner or pet ID.");
+                }
+
+                const owner = await apiRequest(
+                    `/pet-owners/${encodeURIComponent(ownerId)}`
+                );
+
+                const pet = await apiRequest(
+                    `/pets/${encodeURIComponent(petId)}`
+                );
+
+                if (owner.id !== ownerId ||
+                    pet.id !== petId ||
+                    pet.owner_id !== ownerId) {
+                    throw new Error("Invalid owner-pet association.");
+                }
+
+                pets = [pet];
+
+                const header =
+                    document.querySelector(".page-header");
+
+                header.querySelector("h1").textContent =
+                    `${pet.name} — Health Observations`;
+
+                const back = document.createElement("a");
+                back.href = `vet-pets.html?${new URLSearchParams({ownerId, petId})}`;
+                back.textContent = "← Back to Pet Overview";
+
+                header.querySelector("div").prepend(back);
+
+            } else {
+                pets = await fetchAll("/pets");
+            }
 
             petSelect.replaceChildren(
                 new Option("Select a pet", "")
@@ -2636,12 +4022,12 @@ if (observationsTable) {
 
             pets.forEach(pet => {
                 petSelect.add(new Option(
-                    `${pet.name} (${pet.owner_id})`,
+                    scoped ? pet.name : context ? pet.name : `${pet.name} (${pet.owner_id})`,
                     pet.id
                 ));
             });
 
-            petSelect.disabled = false;
+            petSelect.disabled = scoped;
             fromDate.disabled = false;
             toDate.disabled = false;
             filterButton.disabled = false;
@@ -2649,6 +4035,11 @@ if (observationsTable) {
             message.textContent = pets.length
                 ? "Please select a pet."
                 : "No registered pets found.";
+
+            if (scoped) {
+                petSelect.value = petId;
+                await loadObservations();
+            }
 
         } catch (error) {
             message.textContent =
@@ -2707,8 +4098,8 @@ if (clinicalTable) {
         const details = {
             clinicalDetailId: record.id,
             clinicalDetailPet: record.petName,
-            clinicalDetailDate: record.visit_date,
-            clinicalDetailType: record.visit_type,
+            clinicalDetailDate: displayDate(record.visit_date),
+            clinicalDetailType: displayLabel(record.visit_type),
             clinicalDetailReason: record.reason_for_visit,
             clinicalDetailFindings: record.clinical_findings,
             clinicalDetailDiagnosis: record.diagnosis,
@@ -2738,7 +4129,9 @@ if (clinicalTable) {
                 record.id,
                 record.petName,
                 record.visit_date,
+                displayDate(record.visit_date),
                 record.visit_type,
+                displayLabel(record.visit_type),
                 record.diagnosis
             ].some(value =>
                 String(value || "").toLowerCase().includes(query)
@@ -2748,11 +4141,14 @@ if (clinicalTable) {
         filtered.forEach(record => {
             const row = document.createElement("tr");
 
+            const scoped = clinicalTable.closest(
+                ".pet-clinical-panel"
+            );
+
             const values = [
-                record.id,
-                record.petName,
-                record.visit_date,
-                record.visit_type,
+                ...(scoped ? [] : [record.petName]),
+                displayDate(record.visit_date),
+                displayLabel(record.visit_type),
                 record.diagnosis
             ];
 
@@ -2784,9 +4180,45 @@ if (clinicalTable) {
 
     async function initializeClinicalRecords() {
         message.textContent = "Loading clinical records...";
+        field("createClinicalButton").disabled = true;
 
         try {
-            const pets = await fetchAllClinical("/pets");
+            const context = await getClinicalPetContext();
+
+            const pets = context
+                ? [context.pet]
+                : await fetchAllClinical("/pets");
+
+            if (context) {
+                const header = document.querySelector(".page-header");
+
+                header.querySelector("h1").textContent =
+                    `${context.pet.name} — Clinical Records`;
+
+                header.classList.add("pet-clinical-header");
+
+                const panel = clinicalTable.closest(".owners-panel");
+                panel.classList.add("pet-clinical-panel");
+
+                clinicalTable.closest("table")
+                    .querySelector("thead th").hidden = true;
+
+                if (!panel.querySelector(".pet-clinical-title")) {
+                    const title = document.createElement("h2");
+                    title.className = "pet-clinical-title";
+                    title.textContent = "Clinical Records";
+                    panel.prepend(title);
+                }
+
+                const back = document.createElement("a");
+                back.href = `vet-pets.html?${new URLSearchParams({
+                    ownerId: context.ownerId,
+                    petId: context.petId
+                })}`;
+
+                back.textContent = "← Back to Pet Overview";
+                header.querySelector("div").prepend(back);
+            }
 
             petSelect.replaceChildren(
                 new Option("Select a pet", "")
@@ -2799,7 +4231,8 @@ if (clinicalTable) {
                 ));
             });
 
-            petSelect.disabled = false;
+            petSelect.disabled = Boolean(context);
+            if (context) petSelect.value = context.petId;
 
             const loadedRecords = [];
 
@@ -2817,12 +4250,17 @@ if (clinicalTable) {
             }
 
             records = loadedRecords.sort((a, b) =>
-                b.visit_date.localeCompare(a.visit_date)
+                b.visit_date.localeCompare(a.visit_date) ||
+                String(b.created_at || "").localeCompare(
+                    String(a.created_at || "")
+                ) ||
+                String(a.id).localeCompare(String(b.id))
             );
 
             search.disabled = false;
 
             renderClinicalRecords();
+            field("createClinicalButton").disabled = false;
 
         } catch (error) {
             message.textContent =
@@ -2935,9 +4373,144 @@ if (document.getElementById("dashboardSection")) {
         const filter = field("reminderStatusFilter");
         const message = field("remindersMessage");
         const modal = field("reminderDetailsModal");
+
+        field("closeReminderDetails").addEventListener("click", () => {
+            modal.close();
+        });
         const recordButton = field("recordReminderVaccination");
 
         let records = [];
+        let petContext = null;
+        let reminderTab = "active";
+
+        function setupClinicReminderTabs() {
+            const panel = table.closest(".owners-panel");
+            panel.classList.add("clinic-reminder-panel");
+
+            document.querySelector(".reminder-summary").hidden = true;
+            document.querySelector(".page-header h1").textContent =
+                "Clinic Reminders";
+
+            const tabs = document.createElement("div");
+            tabs.className = "pet-reminder-tabs";
+            tabs.setAttribute("role", "group");
+            tabs.setAttribute("aria-label", "Reminder history");
+
+            const buttons = [];
+
+            function updateOptions() {
+                const statuses = reminderTab === "active"
+                    ? ["UPCOMING", "DUE_TODAY", "OVERDUE"]
+                    : ["COMPLETED", "DISCONTINUED"];
+
+                filter.replaceChildren(new Option("All statuses", ""));
+                statuses.forEach(status =>
+                    filter.add(new Option(labels[status], status))
+                );
+            }
+
+            [["Active", "active"],
+             ["Completed history", "history"]].forEach(([label, value]) => {
+                const button = document.createElement("button");
+                button.type = "button";
+                button.textContent = label;
+                button.setAttribute("aria-pressed", String(value === reminderTab));
+
+                button.addEventListener("click", () => {
+                    reminderTab = value;
+                    buttons.forEach(item => item.button.setAttribute(
+                        "aria-pressed", String(item.value === value)
+                    ));
+                    updateOptions();
+                    render();
+                });
+
+                buttons.push({button, value});
+                tabs.appendChild(button);
+            });
+
+            panel.querySelector(".owners-toolbar").after(tabs);
+            updateOptions();
+
+            const headers = table.closest("table").querySelectorAll("thead th");
+            headers[0].textContent = "Owner";
+            headers[1].textContent = "Pet";
+            headers[3].textContent = "Next due date";
+
+            const filters = panel.querySelector(".reminder-filters");
+            filters.prepend(filter.closest(".filter-group"));
+
+            const note = document.createElement("p");
+            note.className = "pet-reminder-note";
+            note.textContent = "Contact owners to arrange vaccination appointments.";
+            panel.appendChild(note);
+        }
+
+        function setupPetReminderTabs() {
+            const panel = table.closest(".owners-panel");
+            panel.classList.add("pet-reminder-panel");
+
+            document.querySelector(".reminder-summary").hidden = true;
+
+            const header = document.querySelector(".page-header");
+            header.classList.add("pet-reminder-header");
+
+            const heading = panel.querySelector(".owners-toolbar h2");
+            heading.textContent = "Vaccination Reminders";
+
+            const tabs = document.createElement("div");
+            tabs.className = "pet-reminder-tabs";
+            tabs.setAttribute("role", "group");
+            tabs.setAttribute("aria-label", "Reminder history");
+
+            const buttons = [];
+
+            [
+                ["Active", "active"],
+                ["Completed history", "history"]
+            ].forEach(([label, value]) => {
+                const button = document.createElement("button");
+                button.type = "button";
+                button.textContent = label;
+                button.setAttribute(
+                    "aria-pressed",
+                    String(reminderTab === value)
+                );
+
+                button.addEventListener("click", () => {
+                    reminderTab = value;
+
+                    buttons.forEach(item => {
+                        item.button.setAttribute(
+                            "aria-pressed",
+                            String(item.value === value)
+                        );
+                    });
+
+                    render();
+                });
+
+                buttons.push({button, value});
+                tabs.appendChild(button);
+            });
+
+            panel.querySelector(".owners-toolbar").after(tabs);
+
+            const headers = table.closest("table")
+                .querySelectorAll("thead th");
+
+            headers[0].hidden = true;
+            headers[1].hidden = true;
+            headers[3].textContent = "Next due date";
+            headers[5].textContent = "Action";
+
+            const note = document.createElement("p");
+            note.className = "pet-reminder-note";
+            note.textContent =
+                "Contact the owner to arrange an appointment.";
+
+            panel.appendChild(note);
+        }
 
         const labels = {
             UPCOMING: "Upcoming",
@@ -2956,6 +4529,9 @@ if (document.getElementById("dashboardSection")) {
             do {
                 const params = new URLSearchParams({limit: "100"});
                 if (status) params.set("status", status);
+                if (petContext && path === "/vaccination-reminders") {
+                    params.set("pet_id", petContext.petId);
+                }
                 if (cursor) params.set("cursor", cursor);
 
                 const result = await apiRequest(
@@ -2975,7 +4551,7 @@ if (document.getElementById("dashboardSection")) {
                 reminderDetailOwner: r.ownerName,
                 reminderDetailOwnerId: r.owner_id,
                 reminderDetailVaccine: r.vaccine_name,
-                reminderDetailDue: r.due_date,
+                reminderDetailDue: displayDate(r.due_date),
                 reminderDetailStatus: labels[r.status]
             };
 
@@ -2988,9 +4564,17 @@ if (document.getElementById("dashboardSection")) {
             ].includes(r.status);
 
             recordButton.onclick = () => {
+                if (recordButton.disabled || ![
+                    "UPCOMING", "DUE_TODAY", "OVERDUE"
+                ].includes(r.status)) {
+                    return;
+                }
+
                 const params = new URLSearchParams({
                     previous: r.id,
-                    pet: r.pet_id
+                    pet: r.pet_id,
+                    ownerId: r.owner_id,
+                    petId: r.pet_id
                 });
                 window.location.href =
                     "vet-vaccinations.html?" + params.toString();
@@ -3002,10 +4586,19 @@ if (document.getElementById("dashboardSection")) {
         function render() {
             table.replaceChildren();
 
+            const note = table.closest(".owners-panel")
+                .querySelector(".pet-reminder-note");
+            if (note) {
+                note.hidden = reminderTab !== "active";
+            }
+
             const q = search.value.trim().toLowerCase();
 
             const filtered = records.filter(r =>
-                (!filter.value || r.status === filter.value) &&
+                (reminderTab === "active"
+                    ? ["UPCOMING", "DUE_TODAY", "OVERDUE"].includes(r.status)
+                    : ["COMPLETED", "DISCONTINUED"].includes(r.status)) &&
+                (petContext || !filter.value || r.status === filter.value) &&
                 [r.pet_name, r.ownerName, r.owner_id, r.vaccine_name]
                     .some(v => String(v || "").toLowerCase().includes(q))
             );
@@ -3013,22 +4606,41 @@ if (document.getElementById("dashboardSection")) {
             filtered.forEach(r => {
                 const row = table.insertRow();
 
-                [
-                    r.pet_name,
-                    r.ownerName,
-                    r.owner_id,
-                    r.vaccine_name,
-                    r.due_date,
-                    labels[r.status]
-                ].forEach(value => {
+                const values = petContext
+                    ? [r.vaccine_name, displayDate(r.due_date)]
+                    : [r.ownerName, r.pet_name,
+                       r.vaccine_name, displayDate(r.due_date)];
+
+                values.forEach(value => {
                     row.insertCell().textContent = value || "—";
                 });
 
+                const status = document.createElement("span");
+                status.className = "pet-reminder-status";
+                status.dataset.status = r.status;
+                status.textContent = labels[r.status] || "—";
+                row.insertCell().appendChild(status);
+
                 const button = document.createElement("button");
                 button.type = "button";
-                button.textContent = "View Details";
+                button.textContent = petContext ? "View record" : "View Details";
                 button.addEventListener("click", () => showDetails(r));
-                row.insertCell().appendChild(button);
+                const actions = row.insertCell();
+                actions.appendChild(button);
+
+                if (!petContext) {
+                    const viewPet = document.createElement("button");
+                    viewPet.type = "button";
+                    viewPet.textContent = "View Pet";
+                    viewPet.addEventListener("click", () => {
+                        window.location.href = "vet-pets.html?" +
+                            new URLSearchParams({
+                                ownerId: r.owner_id,
+                                petId: r.pet_id
+                            });
+                    });
+                    actions.appendChild(viewPet);
+                }
             });
 
             message.textContent = filtered.length
@@ -3043,7 +4655,34 @@ if (document.getElementById("dashboardSection")) {
             message.textContent = "Loading reminders...";
 
             try {
-                const owners = await fetchAll("/pet-owners");
+                petContext = await getClinicalPetContext();
+
+                if (petContext) {
+                    const header = document.querySelector(".page-header");
+                    const back = document.createElement("a");
+                    back.textContent = "Back to Pet Profile";
+                    back.href = "vet-pets.html?" + new URLSearchParams({
+                        ownerId: petContext.ownerId,
+                        petId: petContext.petId
+                    });
+                    header.appendChild(back);
+                    header.querySelector("h1").textContent =
+                        petContext.pet.name + " - Vaccination Reminders";
+
+                    const manage = document.querySelector(".reminder-link");
+                    if (manage) {
+                        manage.href = "vet-vaccinations.html?" +
+                            new URLSearchParams({
+                                ownerId: petContext.ownerId,
+                                petId: petContext.petId
+                            });
+                    }
+                }
+
+                const owners = petContext
+                    ? [await apiRequest("/pet-owners/" +
+                        encodeURIComponent(petContext.ownerId))]
+                    : await fetchAll("/pet-owners");
 
                 const ownerNames = new Map(
                     owners.map(o => [o.id, o.full_name])
@@ -3060,6 +4699,9 @@ if (document.getElementById("dashboardSection")) {
                 );
 
                 records = [...active, ...completed, ...discontinued]
+                    .filter(r => !petContext ||
+                        (r.pet_id === petContext.petId &&
+                         r.owner_id === petContext.ownerId))
                     .map(r => ({
                         ...r,
                         ownerName: ownerNames.get(r.owner_id) || "—"
@@ -3082,16 +4724,417 @@ if (document.getElementById("dashboardSection")) {
                     ).length;
                 });
 
+                if (petContext) setupPetReminderTabs();
+                else setupClinicReminderTabs();
+
                 search.disabled = false;
                 filter.disabled = false;
 
                 render();
+                finishWorkspaceLoading();
             } catch (err) {
                 message.textContent =
                     "Unable to load reminders: " + err.message;
+                finishWorkspaceLoading(err);
             }
         }
 
         initialize();
     }
 }
+
+// Sprint 4 - Reusable form date picker
+function setupQuickDatePicker(input) {
+    if (!input || input.dataset.quickDatePicker) return;
+    input.dataset.quickDatePicker = "true";
+
+    const wrapper = document.createElement("div");
+    wrapper.className = "quick-date-wrapper";
+
+    input.before(wrapper);
+
+    const field = document.createElement("div");
+    field.className = "quick-date-field";
+    wrapper.appendChild(field);
+    field.appendChild(input);
+
+    const trigger = document.createElement("button");
+    trigger.type = "button";
+    trigger.className = "quick-date-trigger";
+    trigger.textContent = "▦";
+    trigger.setAttribute("aria-label", "Choose date");
+    trigger.title = "Choose date";
+    trigger.setAttribute("aria-expanded", "false");
+
+    const panel = document.createElement("div");
+    panel.className = "pawthy-mini-calendar quick-date-panel";
+    panel.hidden = true;
+
+    field.appendChild(trigger);
+    wrapper.appendChild(panel);
+
+    function syncDateState() {
+        trigger.disabled = input.disabled || input.readOnly;
+        if (trigger.disabled) closePicker();
+    }
+
+    new MutationObserver(syncDateState).observe(input, {
+        attributes: true,
+        attributeFilter: ["disabled", "readonly"]
+    });
+
+    syncDateState();
+
+    let selected = new Date();
+
+    function closePicker() {
+        panel.hidden = true;
+        trigger.setAttribute("aria-expanded", "false");
+    }
+
+    function render() {
+        panel.replaceChildren();
+
+        const y = selected.getFullYear();
+        const m = selected.getMonth();
+
+        const heading = document.createElement("div");
+        heading.className = "mini-calendar-heading";
+
+        const month = document.createElement("select");
+        month.setAttribute("aria-label", "Select month");
+
+        for (let i = 0; i < 12; i++) {
+            month.add(new Option(
+                new Date(2000, i, 1).toLocaleString("en", {
+                    month: "long"
+                }), i
+            ));
+        }
+
+        month.value = m;
+
+        const year = document.createElement("select");
+        year.setAttribute("aria-label", "Select year");
+
+        const current = new Date().getFullYear();
+
+        for (
+            let i = Math.max(current + 20, y);
+            i >= Math.min(current - 100, y);
+            i--
+        ) {
+            year.add(new Option(i, i));
+        }
+
+        year.value = y;
+
+        function changePeriod() {
+            selected = new Date(
+                Number(year.value),
+                Number(month.value),
+                1
+            );
+            render();
+        }
+
+        month.addEventListener("change", changePeriod);
+        year.addEventListener("change", changePeriod);
+
+        heading.append(month, year);
+        panel.appendChild(heading);
+
+        const grid = document.createElement("div");
+        grid.className = "mini-calendar-grid";
+
+        ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"]
+            .forEach(label => {
+                const cell = document.createElement("span");
+                cell.className = "mini-calendar-weekday";
+                cell.textContent = label;
+                grid.appendChild(cell);
+            });
+
+        const offset = (new Date(y,m,1).getDay() + 6) % 7;
+
+        for (let i = 0; i < offset; i++) {
+            grid.appendChild(document.createElement("span"));
+        }
+
+        const count = new Date(y,m+1,0).getDate();
+
+        for (let d = 1; d <= count; d++) {
+            const value =
+                y + "-" +
+                String(m+1).padStart(2,"0") + "-" +
+                String(d).padStart(2,"0");
+
+            const button = document.createElement("button");
+            button.type = "button";
+            button.textContent = d;
+            button.setAttribute("aria-label", value);
+
+            button.classList.toggle(
+                "selected", input.value === value
+            );
+
+            button.disabled =
+                input.disabled ||
+                input.readOnly ||
+                (input.min && value < input.min) ||
+                (input.max && value > input.max);
+
+            button.addEventListener("click", () => {
+                input.value = value;
+                input.dispatchEvent(
+                    new Event("input", {bubbles:true})
+                );
+                input.dispatchEvent(
+                    new Event("change", {bubbles:true})
+                );
+                closePicker();
+            });
+
+            grid.appendChild(button);
+        }
+
+        panel.appendChild(grid);
+    }
+
+    trigger.addEventListener("click", () => {
+        if (input.disabled || input.readOnly) return;
+
+        if (!panel.hidden) {
+            closePicker();
+            return;
+        }
+
+        selected = input.value
+            ? new Date(input.value + "T12:00:00")
+            : new Date();
+
+        render();
+        panel.hidden = false;
+        trigger.setAttribute("aria-expanded", "true");
+    });
+
+    document.addEventListener("click", event => {
+        if (!wrapper.contains(event.target)) {
+            closePicker();
+        }
+    });
+
+    wrapper.addEventListener("keydown", event => {
+        if (event.key === "Escape" && !panel.hidden) {
+            event.preventDefault();
+            event.stopPropagation();
+            closePicker();
+            trigger.focus();
+        }
+    });
+}
+
+
+document.querySelectorAll('input[type="date"]')
+    .forEach(setupQuickDatePicker);
+
+/* Sprint 4 - Shared module workspace */
+
+async function mountPetWorkspace() {
+    const pages = [
+        ["Overview", "vet-pets.html"],
+        ["Health Observations", "vet-observations.html"],
+        ["Clinical Records", "vet-clinical.html"],
+        ["Vaccinations", "vet-vaccinations.html"],
+        ["Reminders", "vet-reminders.html"]
+    ];
+
+    const page = location.pathname.split("/").pop();
+
+    if (!pages.some(item => item[1] === page)) return;
+
+    const params = new URLSearchParams(location.search);
+
+    if (!params.get("ownerId") || !params.get("petId")) return;
+
+    if (sessionStorage.getItem("pawthy_role") !== "VETERINARIAN") return;
+
+    const context = await getClinicalPetContext();
+    if (!context) return;
+
+    const { ownerId, petId, pet } = context;
+
+    const owner = await apiRequest(
+        "/pet-owners/" + encodeURIComponent(ownerId)
+    );
+
+    if (owner.id !== ownerId) return;
+
+    const main = document.querySelector(".main-content");
+    const header = main?.querySelector(".page-header");
+
+    if (!main || !header) return;
+
+    const query = new URLSearchParams({ ownerId, petId });
+
+    const breadcrumb = document.createElement("nav");
+    breadcrumb.className = "pet-breadcrumb";
+    breadcrumb.setAttribute("aria-label", "Breadcrumb");
+
+    const ownersLink = document.createElement("a");
+    ownersLink.href = "vet-owners.html";
+    ownersLink.textContent = "Pet Owners";
+
+    const ownerLink = document.createElement("a");
+    ownerLink.href = "vet-pets.html?" +
+        new URLSearchParams({ ownerId });
+    ownerLink.textContent = owner.full_name;
+
+    const petLink = document.createElement("a");
+    petLink.href = "vet-pets.html?" + query;
+    petLink.textContent = pet.name;
+
+    breadcrumb.append(
+        ownersLink, " › ", ownerLink, " › ", petLink
+    );
+
+    const backToOwner = document.createElement("a");
+    backToOwner.className = "pet-workspace-back";
+    backToOwner.href = ownerLink.href;
+    backToOwner.textContent = "← Back to Owner";
+
+    const switcher = document.createElement("div");
+    switcher.className = "pet-switcher";
+
+    const switchLabel = document.createElement("label");
+    switchLabel.textContent = "Switch Pet";
+    switchLabel.htmlFor = "workspacePetSwitcher";
+
+    const switchSelect = document.createElement("select");
+    switchSelect.id = "workspacePetSwitcher";
+    switchSelect.disabled = true;
+    switchSelect.add(new Option(pet.name, petId));
+
+    switcher.append(switchLabel, switchSelect);
+    const toolbar = document.createElement("div");
+    toolbar.className = "pet-workspace-toolbar";
+    toolbar.append(breadcrumb, backToOwner, switcher);
+    main.prepend(toolbar);
+
+    p1All("/pet-owners/" + encodeURIComponent(ownerId) + "/pets")
+        .then(rows => {
+            const active = rows.filter(p =>
+                p.clinical_status === "ACTIVE");
+
+            switchSelect.replaceChildren();
+
+            if (!active.some(p => p.id === petId)) {
+                switchSelect.add(new Option(pet.name, petId));
+            }
+
+            active.forEach(p => {
+                switchSelect.add(new Option(p.name, p.id));
+            });
+
+            switchSelect.value = petId;
+            switchSelect.disabled = switchSelect.options.length < 2;
+        })
+        .catch(() => {
+            switchLabel.textContent = "Switch Pet — unavailable";
+        });
+
+    switchSelect.addEventListener("change", () => {
+        location.href = page + "?" +
+            new URLSearchParams({
+                ownerId,
+                petId: switchSelect.value
+            });
+    });
+
+    if (page === "vet-pets.html") return;
+
+    const layout = document.createElement("section");
+    layout.className = "pet-overview-layout";
+
+    const card = document.createElement("article");
+    card.className = "pet-overview-card";
+
+    const title = document.createElement("h2");
+    title.textContent = pet.name;
+
+    const subtitle = document.createElement("p");
+    subtitle.className = "pet-overview-subtitle";
+    subtitle.textContent = "Owner: " + owner.full_name;
+
+    const details = document.createElement("dl");
+    details.className = "pet-overview-details";
+
+    const fields = [
+        ["Species", pet.species_code === "OTHER"
+            ? pet.other_species_name || "Other"
+            : displayLabel(pet.species_code)],
+        ["Breed", pet.breed],
+        ["Sex", displayLabel(pet.sex)],
+        ["Birth Date", displayDate(pet.date_of_birth)],
+        ["Microchipped", displayLabel(pet.microchip_status)]
+    ];
+
+    fields.forEach(([label, value]) => {
+        const item = document.createElement("div");
+        const term = document.createElement("dt");
+        const description = document.createElement("dd");
+
+        term.textContent = label;
+        description.textContent = value || "—";
+
+        item.append(term, description);
+        details.appendChild(item);
+    });
+
+    const edit = document.createElement("a");
+    edit.className = "pet-workspace-edit-link";
+    const editParams = new URLSearchParams(query);
+    editParams.set("edit", "1");
+    edit.href = "vet-pets.html?" + editParams.toString();
+    edit.textContent = "Edit Profile";
+
+    const navigation = document.createElement("nav");
+    navigation.className = "pet-context-navigation";
+    navigation.setAttribute("aria-label", "Pet navigation");
+
+    pages.forEach(([label, target]) => {
+        const link = document.createElement("a");
+
+        link.href = target + "?" + query;
+        link.textContent = label;
+
+        if (target === page) {
+            link.className = "pet-overview-active";
+            link.setAttribute("aria-current", "page");
+        }
+
+        navigation.appendChild(link);
+    });
+
+    card.append(title, subtitle, details, edit, navigation);
+
+    const content = document.createElement("div");
+    content.className = "pet-module-content";
+
+    const sections = Array.from(main.children).filter(
+        item => item.tagName === "SECTION"
+    );
+
+    header.before(layout);
+    layout.append(card, content);
+
+    content.appendChild(header);
+    sections.forEach(section => content.appendChild(section));
+}
+
+mountPetWorkspace()
+    .then(() => finishWorkspaceLoading(null, true))
+    .catch(error => {
+        console.warn("Pet workspace could not be loaded:", error.message);
+        finishWorkspaceLoading(error, true);
+    });

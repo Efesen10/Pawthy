@@ -16,6 +16,7 @@ from accounts.views import _parse_limit
 from .catalogues import CLINIC_TZ, SPECIES, SYMPTOMS
 from .models import MedicalRecord, Observation, Pet
 from .permissions import PetAccessPermission
+from .statistics import aggregate_observations
 from .serializers import (MedicalRecordInputSerializer, MedicalRecordSerializer, ObservationSerializer, PetSerializer,
                           VetPetUpdateSerializer)
 
@@ -169,6 +170,42 @@ class ObservationListView(ProtectedView):
         serializer.is_valid(raise_exception=True)
         serializer.save(pet=pet, creator=request.user)
         return Response(serializer.data, status=status.HTTP_201_CREATED)
+
+
+class ObservationStatisticsView(ProtectedView):
+    """Read-only statistics for a single authorized pet and inclusive date range."""
+
+    def get(self, request, pet_id):
+        pet = get_pet(request.user, pet_id)
+        dates = {}
+        for field in ("from_date", "to_date"):
+            raw = request.query_params.get(field)
+            try:
+                value = date.fromisoformat(raw)
+                if value.isoformat() != raw:
+                    raise ValueError()
+            except (TypeError, ValueError):
+                raise ParseError(field + " must be an ISO date (YYYY-MM-DD).")
+            dates[field] = value
+        if dates["from_date"] > dates["to_date"]:
+            raise ParseError("from_date cannot be after to_date.")
+        try:
+            # Check conversions at extreme date values before ORM evaluation.
+            datetime.combine(dates["from_date"], time.min, CLINIC_TZ).utctimetuple()
+            if dates["to_date"] < date.max:
+                datetime.combine(dates["to_date"] + timedelta(days=1), time.min, CLINIC_TZ).utctimetuple()
+        except (OverflowError, ValueError):
+            raise ParseError("Date range is outside the supported calendar.")
+
+        rows = filter_observations(Observation.objects.filter(pet=pet), request).values_list(
+            "observed_at", "observations", "normal_no_concerns"
+        ).iterator(chunk_size=1000)
+        return Response({
+            "pet_id": str(pet.pk),
+            "from_date": dates["from_date"].isoformat(),
+            "to_date": dates["to_date"].isoformat(),
+            **aggregate_observations(rows),
+        })
 
 
 class ObservationDetailView(ProtectedView):

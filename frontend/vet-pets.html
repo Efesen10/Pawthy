@@ -5,10 +5,18 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Pawthy | Pet Profiles</title>
-    <link rel="stylesheet" href="css/vet.css">
+    <link rel="stylesheet" href="css/vet.css?v=sprint4-final-logo">
     <link rel="icon" type="image/png" href="assets/pawthy-logo.png">
-    <script src="js/vet.js" defer></script>
-</head>
+    <script src="js/vet.js?v=sprint4-navigation-final1" defer></script>
+<script>
+        const workspaceParams = new URLSearchParams(location.search);
+        if (location.pathname.endsWith("vet-reminders.html") ||
+            workspaceParams.has("petId") ||
+            workspaceParams.has("ownerId")) {
+            document.documentElement.classList.add("workspace-pending");
+        }
+    </script>
+    </head>
 
 <body class="vet-page">
 
@@ -37,6 +45,12 @@
     </aside>
 
     <main class="main-content">
+        <div id="workspaceLoading"
+             class="workspace-loading"
+             role="status"
+             hidden>
+            Loading workspace...
+        </div>
 
         <header class="page-header">
             <div>
@@ -62,19 +76,17 @@
             </div>
 
             <p id="petsMessage" role="status">
-                Pet profile service is not connected yet.
+                Loading pets...
             </p>
 
             <div class="table-wrapper">
                 <table class="owners-table">
                     <thead>
                         <tr>
-                            <th>Pet ID</th>
                             <th>Pet Name</th>
                             <th>Species</th>
                             <th>Breed</th>
                             <th>Sex</th>
-                            <th>Owner ID</th>
                             <th>Actions</th>
                         </tr>
                     </thead>

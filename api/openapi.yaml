@@ -8,8 +8,9 @@ info:
     the privacy-safe availability calendar and contact the clinic. Online appointment requests and approval/rejection
     workflows are not supported. Appointments have start and end times, at least 10 minutes duration, and one or
     more pets. Cancelled appointments remain in history but no longer occupy calendar time. The calendar combines
-    working hours, blocked periods and non-cancelled appointments. All times are Europe/Istanbul, represented as
-    ISO 8601 timestamps with offsets. No billing, external SMS/email or automated diagnosis. These are proposed
+    working hours, blocked periods and non-cancelled appointments. Sprint 4 PO decision (2026-12-17):
+    new/rescheduled appointments must fit weekly working hours; no unavailable-time override or AVAILABLE block extension. All times are Europe/Istanbul, represented
+    as ISO 8601 timestamps with offsets. No billing, external SMS/email or automated diagnosis. These are proposed
     contracts, not implemented endpoints.
 
 
@@ -22,7 +23,8 @@ info:
     Changes v0.6.0: aligned US-11/US-12 to Updated User Stories: removed online booking, PENDING_APPROVAL/REJECTED
     and decision operation; added recurring weekly schedule, blocked periods, public availability, veterinary manual
     appointment creation and edits, explicit ends_at and minimum 10-minute duration. Preserved unrelated endpoints.
-    Appointment notifications were removed because changes are communicated through existing clinic contact methods.
+    Appointment notifications were removed in v0.6.0. Sprint 4 PO scope reinstates durable in-app notices for
+    appointment time changes/cancellations (S4-10); route and read-state contract remain pending implementation review.
 
 
     Changes v0.6.1: removed the pet-owner symptom/diary entry feature (US-05), including symptom catalogue, observation
@@ -912,6 +914,8 @@ paths:
       - Diary
       operationId: getObservationStatistics
       summary: Symptom frequency and timeline for authorized user
+      description: Inclusive clinic-local date range. Count distinct reported calendar days per symptom, not
+        repeated entries. Both roles may read authorized pets only; unrecorded days imply nothing about health.
       x-roles:
       - PET_OWNER
       - VETERINARIAN
@@ -1482,7 +1486,8 @@ paths:
       x-user-stories:
       - US-12
       description: Only the veterinarian may create appointments. Minimum 10 minutes. Check weekly working 
-        hours, blocked periods, and overlap with active appointments. Owner cannot submit online requests. 
+        hours, blocked periods, and overlap with active appointments. Reject unavailable time or active overlap with 409;
+        no manual override. AVAILABLE blocks cannot extend weekly working hours. Owner cannot submit online requests.
         The veterinarian may select the start/end range directly in the visual day/week calendar; 
         appointments are rendered as BUSY blocks. Reject overlapping active appointments with 409. No owner 
         self-booking or approval workflow.
@@ -1552,8 +1557,9 @@ paths:
       x-user-stories:
       - US-12
       description: Rescheduling must revalidate weekly working hours, blocked periods, active appointment 
-        overlap, and minimum 10-minute duration. Cancellation frees calendar time; never delete cancelled 
-        history. Contact the owner through existing clinic contact methods. The veterinarian may select the 
+        overlap, and minimum 10-minute duration (no manual override; 409 for unavailable time). Cancellation frees
+        calendar time; never delete cancelled history. S4-10 also requires durable in-app notices for
+        a changed time or cancellation; this remains a separate pending capability. The veterinarian may select the
         start/end range directly in the visual day/week calendar; appointments are rendered as BUSY blocks. 
         Reject overlapping active appointments with 409. No owner self-booking or approval workflow.
       parameters: *id001
@@ -1822,7 +1828,8 @@ paths:
       - US-11
       - US-12
       description: Privacy-safe, read-only day/week visual calendar. Combines recurring weekly hours, 
-        explicit AVAILABLE/BUSY blocks, legacy exceptional blocked periods and non-cancelled appointments. 
+        BUSY blocks, legacy exceptional blocked periods and non-cancelled appointments. AVAILABLE blocks
+        do not extend weekly working hours.
         Busy appointments expose only time intervals; no owner/pet/visit details. No online booking, 
         auto-generated slots or external calendar integration.
       parameters:
@@ -1914,7 +1921,8 @@ paths:
             schema:
               $ref: '#/components/schemas/AvailabilityBlockInput'
       description: Calendar selection supplies starts_at and ends_at; end must be later than start. Busy 
-        blocks override available blocks. Explicit overlapping blocks are rejected; existing confirmed 
+        blocks override available blocks. AVAILABLE block times must be inside recurring working hours (409 otherwise).
+        Explicit overlapping blocks are rejected; existing confirmed
         appointments always remain busy.
       responses:
         '201':
@@ -2735,6 +2743,7 @@ components:
         count:
           type: integer
           minimum: 0
+          description: Number of distinct calendar days with this reported symptom.
           example: 4
       required:
       - symptom_code
@@ -2752,7 +2761,8 @@ components:
           type: string
         reported_count:
           type: integer
-          minimum: 0
+          const: 1
+          description: A reported symptom on this date; duplicate entries do not increase the count.
       required:
       - date
       - symptom_code
@@ -2760,8 +2770,9 @@ components:
       - reported_count
     DiaryStatistics:
       type: object
-      description: Counts of owner-submitted observations, not medically verified illness incidence. No 
-        entry does not imply good health.
+      description: Owner-reported distinct calendar days per symptom (Europe/Istanbul), not medically verified
+        illness incidence. No entry does not imply good health. Multiple symptoms and separate explicit normal
+        entries can occur on the same date.
       properties:
         pet_id:
           type: string
@@ -2779,12 +2790,26 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/TimelinePoint'
+        observed_days:
+          type: array
+          description: Dates with at least one entry, including note-only entries. Missing dates are unknown.
+          items:
+            type: string
+            format: date
+        normal_days:
+          type: array
+          description: Dates with an explicit Normal / No Concerns entry. A separate symptom entry may also exist that day.
+          items:
+            type: string
+            format: date
       required:
       - pet_id
       - from_date
       - to_date
       - symptom_frequency
       - symptom_timeline
+      - observed_days
+      - normal_days
     SymptomOption:
       type: object
       properties:
@@ -3220,6 +3245,8 @@ components:
           - NOT_FOUND
           - VALIDATION_ERROR
           - EMAIL_ALREADY_EXISTS
+          - APPOINTMENT_OVERLAP
+          - CALENDAR_BLOCK_CONFLICT
           - INVALID_STATE
           - TOO_MANY_REQUESTS
           example: VALIDATION_ERROR
@@ -3426,8 +3453,8 @@ components:
       - clinic_phone_number
       description: Privacy-safe view derived from weekly hours, exceptional blocks and confirmed 
         non-cancelled appointments. Never includes owner names, pet details, private notes or reasons. 
-        Day/week view is rendered by frontend from returned time intervals. Explicit AVAILABLE/BUSY blocks 
-        override the weekly baseline; confirmed appointments always appear BUSY. No personal details.
+        Day/week view is rendered by frontend from exact half-open returned intervals. BUSY blocks and confirmed
+        appointments take precedence; AVAILABLE blocks never extend the weekly baseline. No personal details.
     ManualAppointmentInput:
       type: object
       additionalProperties: false
@@ -3458,8 +3485,8 @@ components:
       - ends_at
       - pets
       description: Veterinarian records an appointment already arranged by phone or in person. Duration must
-        be at least 10 minutes, end > start, and time must fit the clinic availability (weekly hours, 
-        blocked periods and existing active appointments). The backend enforces non-overlap.
+        be at least 10 minutes, end > start, and time must fit recurring weekly working hours without intersecting
+        busy blocks or confirmed appointments. No manual override; the backend enforces non-overlap.
     AppointmentUpdate:
       type: object
       additionalProperties: false
@@ -3512,8 +3539,9 @@ components:
       - ends_at
       - status
       description: Explicit time block selected on the visual calendar. End must be later than start. 
-        AVAILABLE may mark an exception to recurring hours; BUSY overrides availability. Reject conflicting 
-        explicit blocks with 409. No automatic slot generation.
+        AVAILABLE is permitted only within recurring hours; BUSY overrides availability. Reject conflicting or
+        out-of-hours AVAILABLE blocks with 409. Existing blocks remain stored if weekly hours later change;
+        they never extend the effective calendar. No automatic slot generation.
     AvailabilityBlock:
       allOf:
       - $ref: '#/components/schemas/AvailabilityBlockInput'
@@ -3544,8 +3572,8 @@ components:
         note:
           type: string
           description: Veterinarian-only optional note; never in public calendar.
-      description: Edit one or more properties; validate effective start/end and reject 
-        overlapping/conflicting blocks.
+      description: Edit one or more properties; validate effective start/end and reject
+        overlapping/conflicting blocks or changed AVAILABLE ranges outside weekly hours (409).
     AvailabilityBlockList:
       type: object
       properties:
@@ -3732,7 +3760,7 @@ components:
             code: TOO_MANY_REQUESTS
             detail: Too many failed attempts. Try again later.
     CalendarBlockConflict:
-      description: Conflicting explicit availability blocks or an invalid calendar state
+      description: Conflicting explicit availability blocks, out-of-hours AVAILABLE block or an invalid calendar state
       content:
         application/problem+json:
           schema:

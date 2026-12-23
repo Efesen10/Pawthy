@@ -4,9 +4,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Pawthy | Vaccination Records</title>
-    <link rel="stylesheet" href="css/vet.css">
+    <link rel="stylesheet" href="css/vet.css?v=sprint4-final-logo">
     <link rel="icon" type="image/png" href="assets/pawthy-logo.png">
-    <script src="js/vet.js" defer></script>
+    <script src="js/vet.js?v=sprint4-navigation-final1" defer></script>
 </head>
 
 <body class="vet-page">
@@ -59,14 +59,13 @@
             </div>
 
             <p id="vaccinationsMessage" role="status">
-                Vaccination records will be available after backend integration.
+                Loading vaccination records...
             </p>
 
             <div class="table-wrapper">
                 <table class="owners-table">
                     <thead>
                         <tr>
-                            <th>Record ID</th>
                             <th>Pet Name</th>
                             <th>Vaccine Name</th>
                             <th>Administration Date</th>
@@ -77,7 +76,7 @@
 
                     <tbody id="vaccinationsTableBody">
                         <tr>
-                            <td colspan="6">
+                            <td colspan="5">
                                 No vaccination records loaded.
                             </td>
                         </tr>
@@ -167,41 +166,41 @@
 
     </dialog>
 
-    <dialog id="vaccinationDetailsModal" class="owner-modal pet-modal">
+    <dialog id="vaccinationDetailsModal" class="owner-modal clinical-detail-dialog">
 
-        <h2>Vaccination Details</h2>
+    <h2>Vaccination Details</h2>
 
-        <div class="observation-details">
+    <p id="vaccinationDetailId" hidden></p>
+    <p id="vaccinationDetailPet" class="clinical-pet-name"></p>
 
-            <label>Record ID</label>
-            <p id="vaccinationDetailId">—</p>
-
-            <label>Pet Name</label>
-            <p id="vaccinationDetailPet">—</p>
-
+    <div class="clinical-summary">
+        <div>
             <label>Vaccine Name</label>
             <p id="vaccinationDetailName">—</p>
-
+        </div>
+        <div>
             <label>Administration Date</label>
             <p id="vaccinationDetailDate">—</p>
-
+        </div>
+        <div>
             <label>Next Due Date</label>
             <p id="vaccinationDetailDue">—</p>
+        </div>
+    </div>
 
+    <div class="clinical-information">
+        <section>
             <label>Additional Notes</label>
             <p id="vaccinationDetailNotes">—</p>
+        </section>
+    </div>
 
-        </div>
+    <div class="modal-actions">
+        <button type="button" id="closeVaccinationDetails">Close</button>
+        <button type="button" id="editVaccinationButton">Edit Vaccination</button>
+    </div>
 
-        <button type="button" id="editVaccinationButton">
-        Edit Vaccination
-    </button>
-
-    <button id="closeVaccinationDetails">
-            Close
-        </button>
-
-    </dialog>
+</dialog>
 
 </body>
 </html>

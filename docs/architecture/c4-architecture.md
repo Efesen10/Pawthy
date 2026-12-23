@@ -1,5 +1,7 @@
 # Pawthy — C4 Architecture (Sprint 2, 20 November SRS Reconciliation)
 
+> **Sprint 4 update (17 December 2026 PO decision):** The historical out-of-hours override below is superseded. See the [Sprint 4 strict scheduling and current component/sequence model](sprint4-calendar-as-built.md). The original Sprint 2 material is retained for traceability.
+
 > **Owner:** Efe, Software Architect · **Status:** DESIGN PROPOSAL / peer review required · **Date:** 20 November 2026.  
 > **Functional source:** Deniz's 69-page Pawthy Functional Requirements SRS **and the five-page Section 5.2 Software Interfaces supplement** shared on 20 November 2026. The 69-page PDF **still duplicates §3.7 and omits §3.8**, but a separate team screenshot now supplies **FR-08 — View Veterinary Clinical Records (Must Have)** with seven requirements and eight acceptance criteria.  
 > **Current published API:** `api/openapi.yaml` v0.6.3 in `HUARGE/Pawthy:develop`. It predates the SRS; design changes below are **not proof of API/implementation changes**. See [alignment](api-srs-alignment.md) and [SRS review](srs-2026-11-20-review.md).

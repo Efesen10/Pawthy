@@ -1,5 +1,7 @@
 # Pawthy — Architecture / SRS / OpenAPI Alignment (Sprint 2)
 
+> **Sprint 4 update (17 December 2026 PO decision):** The historical out-of-hours override below is superseded. See the [Sprint 4 strict scheduling and current component/sequence model](sprint4-calendar-as-built.md). The original Sprint 2 material is retained for traceability.
+
 > **Architect:** Efe · **Review date:** 20 November 2026 · **Status:** Requirements-to-design cross-check completed; **API contract alignment, implementation and test execution are NOT complete**.  
 > **Requirements evidence:** Deniz's 69-page updated Functional Requirements SRS, five-page supplementary *5.2 Software Interfaces* and subsequently supplied **FR-08 View Veterinary Clinical Records** screenshots (screenshots starting on slide 31/222, Must Have). SRS is not committed to the repository in this PR.  
 > **Technical contract checked:** `HUARGE/Pawthy:develop`, `api/openapi.yaml` OpenAPI **3.1.0 / version 0.6.3**. That published contract still describes some prior Sprint 1 behavior.  

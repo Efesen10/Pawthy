@@ -1,5 +1,5 @@
 export const API_BASE_URL =
-  window.location.port === "8000" ? "/api/v1" : "http://127.0.0.1:8000/api/v1";
+  ["8000", "8001"].includes(window.location.port) ? "/api/v1" : "http://127.0.0.1:8000/api/v1";
 
 export function getToken() {
   return sessionStorage.getItem("pawthy_token");
@@ -46,6 +46,7 @@ if (response.status === 401 && auth) {
     sessionStorage.removeItem("pawthy_token");
     sessionStorage.removeItem("pawthy_role");
     sessionStorage.removeItem("pawthy_user");
+    sessionStorage.removeItem("pawthy_owner_id");
 
    if (hadToken) {
     const message = data?.detail === "Token expired."
