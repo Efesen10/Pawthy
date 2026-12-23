@@ -20,6 +20,28 @@ Pawthy is a digital health record platform for pets. It brings vaccination recor
 - Git
 - MySQL Server (only if using MySQL)
 
+## Run with Docker (recommended)
+
+Requires Git and Docker Desktop (running). No local Python or MySQL is needed.
+
+```bash
+git clone https://github.com/HUARGE/Pawthy.git
+cd Pawthy
+docker compose up --build -d
+```
+
+The veterinarian login page is at http://localhost:8000/frontend/vet-login.html. The root URL (`/`) returns 404 because no page is mapped to it. Database migrations run automatically.
+
+| Task | Command |
+|---|---|
+| Check status | `docker compose ps` |
+| View logs | `docker compose logs -f web` |
+| Run tests | `docker compose exec web python manage.py test` |
+| Stop (keeps data) | `docker compose down` |
+| Stop and delete all volumes | `docker compose down -v` |
+
+The credentials in `docker-compose.yml` are for local development only.
+
 ## Local Installation
 
 ### 1. Clone the Repository
