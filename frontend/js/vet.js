@@ -715,6 +715,42 @@ petForm.addEventListener("submit", async event => {
 }
 /* CLINICAL RECORD MANAGEMENT */
 
+
+// Issue #82 - Workspace loading lifecycle
+let workspaceDataReady = false;
+let workspaceNavigationReady = false;
+let workspaceFailed = false;
+
+function finishWorkspaceLoading(error = null, navigation = false) {
+    const root = document.documentElement;
+    const loading = document.getElementById("workspaceLoading");
+
+    if (!loading || !root.classList.contains("workspace-pending")) return;
+
+    if (workspaceFailed) return;
+
+    if (error) {
+        workspaceFailed = true;
+        loading.textContent = "Unable to load workspace: " + error.message;
+        loading.setAttribute("role", "alert");
+
+        const retry = document.createElement("button");
+        retry.type = "button";
+        retry.textContent = "Retry";
+        retry.addEventListener("click", () => location.reload());
+        loading.append(document.createElement("br"), retry);
+        return;
+    }
+
+    if (navigation) workspaceNavigationReady = true;
+    else workspaceDataReady = true;
+
+    if (!workspaceDataReady || !workspaceNavigationReady) return;
+
+    loading.hidden = true;
+    root.classList.remove("workspace-pending");
+}
+
 async function getClinicalPetContext() {
     const params = new URLSearchParams(window.location.search);
     const ownerId = params.get("ownerId");
@@ -1564,9 +1600,9 @@ if (availabilityForm) {
         const period = document.getElementById("calendarPeriod");
 
         period.textContent = dayCount === 7
-            ? days[0].toLocaleDateString("en-GB") +
+            ? displayDate(formatDate(days[0])) +
               " – " +
-              days[6].toLocaleDateString("en-GB")
+              displayDate(formatDate(days[6]))
             : firstDay.toLocaleDateString("en-GB", {
                 weekday: "long",
                 day: "numeric",
@@ -1574,85 +1610,110 @@ if (availabilityForm) {
                 year: "numeric"
             });
 
-        const table = document.createElement("table");
-        table.className = "availability-table";
-
-        const header = table.createTHead().insertRow();
-
-        const timeHeading = document.createElement("th");
-        timeHeading.textContent = "Time";
-        header.appendChild(timeHeading);
+        const grid = document.createElement("div");
+        grid.className = "compact-availability-grid";
+        grid.dataset.view = calendarView;
 
         days.forEach(day => {
-            const th = document.createElement("th");
+            const dateKey = formatDate(day);
+            const from = Date.parse(p1Stamp(dateKey, "00:00"));
+            const to = from + 86400000;
 
-            th.textContent = day.toLocaleDateString("en-GB", {
-                weekday: "short",
+            const segments = data.intervals.map(item => ({
+                status: item.status,
+                start: Math.max(from, Date.parse(item.starts_at)),
+                end: Math.min(to, Date.parse(item.ends_at))
+            })).filter(item => item.start < item.end)
+              .sort((a, b) => a.start - b.start);
+
+            const card = document.createElement("article");
+            card.className = "compact-availability-day";
+
+            const title = document.createElement("h3");
+            title.textContent = day.toLocaleDateString("en-GB", {
+                weekday: "long",
                 day: "numeric",
                 month: "short"
             });
+            card.appendChild(title);
 
-            header.appendChild(th);
-        });
+            const relevant = segments.filter(
+                item => item.status !== "CLOSED"
+            );
 
-        const tbody = table.createTBody();
+            if (!relevant.length) {
+                const empty = document.createElement("p");
+                empty.textContent = segments.length
+                    ? "Clinic closed"
+                    : "Unavailable data";
+                card.appendChild(empty);
+            }
 
-        for (let hour = 0; hour < 24; hour++) {
-            const row = tbody.insertRow();
+            const visible = relevant.length
+                ? segments.filter(item =>
+                    item.end > relevant[0].start &&
+                    item.start < relevant[relevant.length - 1].end
+                )
+                : [];
 
-            row.insertCell().textContent =
-                String(hour).padStart(2, "0") + ":00";
+            visible.forEach(segment => {
+                const row = document.createElement("div");
+                row.className = "compact-availability-row";
+                row.dataset.status = segment.status;
 
-            days.forEach(day => {
-                const cell = row.insertCell();
+                const time = document.createElement("strong");
+                time.textContent =
+                    PawthyCalendar.clock(segment.start) + " – " +
+                    PawthyCalendar.displayEnd(segment.end);
 
-                const dateKey = formatDate(day);
-                const start = p1Stamp(dateKey, String(hour).padStart(2, "0") + ":00");
-                const segments = PawthyCalendar.clipToHour(data.intervals, start);
+                const status = document.createElement("span");
+                status.textContent = segment.status === "BUSY"
+                    ? "Busy / Unavailable"
+                    : displayLabel(segment.status);
 
-                if (!segments.length) {
-                    cell.textContent = "Unavailable data";
-                    return;
+                row.append(time, status);
+
+                const actions = document.createElement("div");
+                actions.className = "compact-availability-actions";
+
+                const blockWindow =
+                    PawthyCalendar.minuteWindow(segment);
+
+                if (blockWindow) {
+                    p1Button(actions, "Add Block", () =>
+                        openAvailabilityModal(day, 9, blockWindow)
+                    );
                 }
 
-                segments.forEach(segment => {
-                    const group = document.createElement("div");
-                    group.className = "calendar-segment";
-                    const button = document.createElement("button");
-                    button.type = "button";
-                    button.className = "calendar-slot";
-                    button.dataset.status = segment.status;
-                    const range = PawthyCalendar.clock(segment.start) + "–" +
-                        PawthyCalendar.displayEnd(segment.end);
-                    button.textContent = range + " " + displayLabel(segment.status);
-                    const blockWindow = PawthyCalendar.minuteWindow(segment);
-                    button.disabled = !blockWindow;
-                    button.setAttribute("aria-label", dateKey + " " + range + " " +
-                        displayLabel(segment.status) + (blockWindow ? ", add time block" : ""));
-                    button.addEventListener("click", () => openAvailabilityModal(day, hour, blockWindow));
-                    group.appendChild(button);
+                const appointmentWindow =
+                    segment.status === "AVAILABLE"
+                    ? PawthyCalendar.minuteWindow(segment, 30, 10)
+                    : null;
 
-                    // A partial hour can still hold a valid appointment. Offer
-                    // only a minute-aligned range wholly inside AVAILABLE.
-                    const appointmentWindow = segment.status === "AVAILABLE"
-                        ? PawthyCalendar.minuteWindow(segment, 30, 10) : null;
-                    if (appointmentWindow) {
-                        p1Button(group, "Appointment", () => {
-                            window.location.href = "vet-appointments.html?" + new URLSearchParams({
-                                date: dateKey, start: appointmentWindow.start, end: appointmentWindow.end
+                if (appointmentWindow) {
+                    p1Button(actions, "Appointment", () => {
+                        window.location.href =
+                            "vet-appointments.html?" +
+                            new URLSearchParams({
+                                date: dateKey,
+                                start: appointmentWindow.start,
+                                end: appointmentWindow.end
                             });
-                        });
-                    }
-                    cell.appendChild(group);
-                });
-            });
-        }
+                    });
+                }
 
-        calendar.appendChild(table);
+                row.appendChild(actions);
+                card.appendChild(row);
+            });
+
+            grid.appendChild(card);
+        });
+
+        calendar.appendChild(grid);
         const events = document.createElement("div");
         data.events.forEach(item => {
             const line = document.createElement("p");
-            line.textContent = p1Date(item.starts_at) + " " + p1Time(item.starts_at) + "–" + p1Date(item.ends_at) + " " + p1Time(item.ends_at)
+            line.textContent = displayDateTime(item.starts_at) + " – " + displayDateTime(item.ends_at)
                 + (item.kind === "AVAILABILITY_BLOCK" ? " — Configured block: " : " — ") + item.status
                 + (item.appointment ? " — " + item.appointment.owner_name : "");
             if (item.kind === "AVAILABILITY_BLOCK") {
@@ -3219,10 +3280,10 @@ if (petsTable) {
                     document.querySelector(".page-header");
 
                 header.querySelector("h1").textContent =
-                    pet.name;
+                    "Pet Profile";
 
                 header.querySelector("p").textContent =
-                    `Pet Overview — Owner: ${owner.full_name}`;
+                    "Manage pet details and health records.";
 
                 const back = document.createElement("a");
                 back.href = `vet-pets.html?${new URLSearchParams({ownerId})}`;
@@ -3263,7 +3324,7 @@ if (petsTable) {
                 });
 
                 const layout = document.createElement("section");
-                layout.className = "pet-overview-layout";
+                layout.className = "pet-overview-layout pet-profile-overview";
 
                 const overview = document.createElement("div");
                 overview.className = "pet-overview-active";
@@ -3280,7 +3341,7 @@ if (petsTable) {
 
                 const subtitle = document.createElement("p");
                 subtitle.className = "pet-overview-subtitle";
-                subtitle.textContent = pet.breed || displayLabel(pet.species_code);
+                subtitle.textContent = "Pet Profile";
                 card.appendChild(subtitle);
 
                 const details = document.createElement("dl");
@@ -3311,7 +3372,7 @@ if (petsTable) {
                     details.appendChild(item);
                 });
 
-                card.appendChild(details);
+
 
                 const edit = document.createElement("button");
                 edit.type = "button";
@@ -3328,10 +3389,9 @@ if (petsTable) {
                 const title = document.createElement("h2");
                 title.textContent = "Overview";
 
-                const summary = document.createElement("p");
-                summary.textContent = "Manage this pet's health records using the profile navigation.";
 
-                content.append(title, summary);
+
+                content.append(title, details);
                 layout.append(card, content);
 
                 header.after(layout);
@@ -3340,6 +3400,7 @@ if (petsTable) {
                 renderPets();
 
                 petsTable.closest(".owners-panel").hidden = true;
+                finishWorkspaceLoading();
 
                 const editParams = new URLSearchParams(window.location.search);
 
@@ -3385,6 +3446,7 @@ if (petsTable) {
 
                 const back = document.createElement("a");
                 back.href = "vet-owners.html";
+                back.className = "pet-workspace-back";
                 back.textContent = "← Back to Pet Owners";
                 header.querySelector("div").prepend(back);
             }
@@ -3416,9 +3478,11 @@ if (petsTable) {
             registerButton.disabled = false;
             petSearch.disabled = false;
             renderPets();
+            finishWorkspaceLoading();
 
         } catch (error) {
             petsMessage.textContent = error.message;
+            finishWorkspaceLoading(error);
         }
     }
 
@@ -4522,6 +4586,12 @@ if (document.getElementById("dashboardSection")) {
         function render() {
             table.replaceChildren();
 
+            const note = table.closest(".owners-panel")
+                .querySelector(".pet-reminder-note");
+            if (note) {
+                note.hidden = reminderTab !== "active";
+            }
+
             const q = search.value.trim().toLowerCase();
 
             const filtered = records.filter(r =>
@@ -4661,9 +4731,11 @@ if (document.getElementById("dashboardSection")) {
                 filter.disabled = false;
 
                 render();
+                finishWorkspaceLoading();
             } catch (err) {
                 message.textContent =
                     "Unable to load reminders: " + err.message;
+                finishWorkspaceLoading(err);
             }
         }
 
@@ -4679,19 +4751,39 @@ function setupQuickDatePicker(input) {
     const wrapper = document.createElement("div");
     wrapper.className = "quick-date-wrapper";
 
-    input.after(wrapper);
+    input.before(wrapper);
+
+    const field = document.createElement("div");
+    field.className = "quick-date-field";
+    wrapper.appendChild(field);
+    field.appendChild(input);
 
     const trigger = document.createElement("button");
     trigger.type = "button";
     trigger.className = "quick-date-trigger";
-    trigger.textContent = "Choose date";
+    trigger.textContent = "▦";
+    trigger.setAttribute("aria-label", "Choose date");
+    trigger.title = "Choose date";
     trigger.setAttribute("aria-expanded", "false");
 
     const panel = document.createElement("div");
     panel.className = "pawthy-mini-calendar quick-date-panel";
     panel.hidden = true;
 
-    wrapper.append(trigger, panel);
+    field.appendChild(trigger);
+    wrapper.appendChild(panel);
+
+    function syncDateState() {
+        trigger.disabled = input.disabled || input.readOnly;
+        if (trigger.disabled) closePicker();
+    }
+
+    new MutationObserver(syncDateState).observe(input, {
+        attributes: true,
+        attributeFilter: ["disabled", "readonly"]
+    });
+
+    syncDateState();
 
     let selected = new Date();
 
@@ -4842,31 +4934,9 @@ function setupQuickDatePicker(input) {
     });
 }
 
-document.querySelectorAll('input[type="date"]').forEach(input => {
-    if (input.id === "petBirthDate" ||
-        input.id === "editPetBirthDate") return;
 
-    setupQuickDatePicker(input);
-});
-
-// Apply reusable date picker to remaining vet forms
-document.querySelectorAll('input[type="date"]').forEach(input => {
-    if (
-        input.id !== "petBirthDate" &&
-        input.id !== "editPetBirthDate"
-    ) {
-        setupQuickDatePicker(input);
-    }
-});
-
-// Unified birth date picker
-["petBirthDate", "editPetBirthDate"].forEach(id => {
-    const input = document.getElementById(id);
-    if (input) {
-        setupQuickDatePicker(input);
-    }
-});
-
+document.querySelectorAll('input[type="date"]')
+    .forEach(setupQuickDatePicker);
 
 /* Sprint 4 - Shared module workspace */
 
@@ -4946,7 +5016,10 @@ async function mountPetWorkspace() {
     switchSelect.add(new Option(pet.name, petId));
 
     switcher.append(switchLabel, switchSelect);
-    main.prepend(breadcrumb, backToOwner, switcher);
+    const toolbar = document.createElement("div");
+    toolbar.className = "pet-workspace-toolbar";
+    toolbar.append(breadcrumb, backToOwner, switcher);
+    main.prepend(toolbar);
 
     p1All("/pet-owners/" + encodeURIComponent(ownerId) + "/pets")
         .then(rows => {
@@ -5059,6 +5132,9 @@ async function mountPetWorkspace() {
     sections.forEach(section => content.appendChild(section));
 }
 
-mountPetWorkspace().catch(error => {
-    console.warn("Pet workspace could not be loaded:", error.message);
-});
+mountPetWorkspace()
+    .then(() => finishWorkspaceLoading(null, true))
+    .catch(error => {
+        console.warn("Pet workspace could not be loaded:", error.message);
+        finishWorkspaceLoading(error, true);
+    });

@@ -166,41 +166,41 @@
 
     </dialog>
 
-    <dialog id="vaccinationDetailsModal" class="owner-modal pet-modal">
+    <dialog id="vaccinationDetailsModal" class="owner-modal clinical-detail-dialog">
 
-        <h2>Vaccination Details</h2>
+    <h2>Vaccination Details</h2>
 
-        <div class="observation-details">
+    <p id="vaccinationDetailId" hidden></p>
+    <p id="vaccinationDetailPet" class="clinical-pet-name"></p>
 
-            <label hidden>Record ID</label>
-            <p hidden id="vaccinationDetailId">—</p>
-
-            <label>Pet Name</label>
-            <p id="vaccinationDetailPet">—</p>
-
+    <div class="clinical-summary">
+        <div>
             <label>Vaccine Name</label>
             <p id="vaccinationDetailName">—</p>
-
+        </div>
+        <div>
             <label>Administration Date</label>
             <p id="vaccinationDetailDate">—</p>
-
+        </div>
+        <div>
             <label>Next Due Date</label>
             <p id="vaccinationDetailDue">—</p>
+        </div>
+    </div>
 
+    <div class="clinical-information">
+        <section>
             <label>Additional Notes</label>
             <p id="vaccinationDetailNotes">—</p>
+        </section>
+    </div>
 
-        </div>
+    <div class="modal-actions">
+        <button type="button" id="closeVaccinationDetails">Close</button>
+        <button type="button" id="editVaccinationButton">Edit Vaccination</button>
+    </div>
 
-        <button type="button" id="editVaccinationButton">
-        Edit Vaccination
-    </button>
-
-    <button id="closeVaccinationDetails">
-            Close
-        </button>
-
-    </dialog>
+</dialog>
 
 </body>
 </html>
