@@ -1826,7 +1826,7 @@ if (availabilityForm) {
         finally { saveBlock.disabled = false; }
     });
 
-    loadBlockedTime();
+    loadBlockedTime().catch(console.error);
     window.addEventListener("pawthy-schedule-updated", renderCalendar);
     renderCalendar();
 }
@@ -1945,7 +1945,7 @@ if (appointmentForm) {
             );
 
             renderAppointmentMonth();
-            renderAppointmentSchedule();
+            renderAppointmentSchedule().catch(console.error);
         }
 
         const previous = document.createElement("button");
@@ -2173,7 +2173,7 @@ if (appointmentForm) {
                             date:p1Date(item.starts_at),
                             start:slot.start,
                             end:slot.end
-                        });
+                        }).catch(console.error);
                     });
                 } else {
                     action.textContent = "—";
@@ -2342,7 +2342,7 @@ if (appointmentForm) {
         if (!Number.isNaN(date.getTime()) && dayKey(date) === slotDate) {
             appointmentDay = date;
             renderAppointmentMonth();
-            renderAppointmentSchedule();
+            renderAppointmentSchedule().catch(console.error);
             let end = slotEnd;
             if (!clockPattern.test(end)) {
                 // Backwards-compatible with links created before exact slots.
@@ -2350,7 +2350,7 @@ if (appointmentForm) {
                 const mins = Math.min(h*60+m+30, 23*60+59);
                 end = String(Math.floor(mins/60)).padStart(2,"0") + ":" + String(mins%60).padStart(2,"0");
             }
-            open(null, { date: slotDate, start: slotStart, end });
+            open(null, { date: slotDate, start: slotStart, end }).catch(console.error);
         }
     }
 }
@@ -2962,11 +2962,11 @@ if (workingHoursForm) {
         }
     }
 
-    loadWeekly();
+    loadWeekly().catch(console.error);
 
     p1Field("cancelWorkingHoursButton").addEventListener("click", () => {
         error.textContent = "";
-        loadWeekly();
+        loadWeekly().catch(console.error);
     });
 
     workingHoursForm.addEventListener("submit", async event => {
@@ -3761,7 +3761,7 @@ if (observationsTable) {
         const bars = document.createElement("div");
         bars.className = "analytics-bars";
 
-        [...weeks.entries()].sort().forEach(([week, count]) => {
+        [...weeks.entries()].sort(([a], [b]) => String(a).localeCompare(String(b))).forEach(([week, count]) => {
             const column = document.createElement("div");
             column.className = "analytics-column";
 
@@ -3800,7 +3800,7 @@ if (observationsTable) {
 
             const end = filters.to_date ||
                 [today, filters.from_date, dates[dates.length - 1]]
-                    .filter(Boolean).sort().pop();
+                    .filter(Boolean).sort((a, b) => a.localeCompare(b)).pop();
 
             const start = filters.from_date ||
                 dates[0] || end;
@@ -3921,7 +3921,7 @@ if (observationsTable) {
 
             loadObservationAnalytics(
                 pet, filters, currentRequest, observations
-            );
+            ).catch(console.error);
 
             observations.forEach(observation => {
                 const row = document.createElement("tr");
