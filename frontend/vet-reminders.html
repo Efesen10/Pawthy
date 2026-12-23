@@ -7,7 +7,15 @@
     <link rel="stylesheet" href="css/vet.css?v=sprint4-final-logo">
     <link rel="icon" type="image/png" href="assets/pawthy-logo.png">
     <script src="js/vet.js?v=sprint4-navigation-final1" defer></script>
-</head>
+<script>
+        const workspaceParams = new URLSearchParams(location.search);
+        if (location.pathname.endsWith("vet-reminders.html") ||
+            workspaceParams.has("petId") ||
+            workspaceParams.has("ownerId")) {
+            document.documentElement.classList.add("workspace-pending");
+        }
+    </script>
+    </head>
 
 <body class="vet-page">
 
@@ -38,6 +46,12 @@
     </aside>
 
     <main class="main-content">
+        <div id="workspaceLoading"
+             class="workspace-loading"
+             role="status"
+             hidden>
+            Loading workspace...
+        </div>
 
         <header class="page-header">
             <div>
