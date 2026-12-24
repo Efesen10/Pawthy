@@ -29,6 +29,8 @@ class ReminderReadTests(APITestCase):
         self.assertIsNotNone(result.data["read_at"])
         self.assertEqual(self.client.patch(read, {"read":True}, format="json").data["read_at"], result.data["read_at"])
         self.assertEqual(self.client.patch(read, {"read":False}, format="json").status_code, 422)
+        self.assertEqual(self.client.patch("/api/v1/vaccination-reminders/not-a-uuid/read",
+                                           {"read": True}, format="json").status_code, 404)
         self.client.force_authenticate(other)
         self.assertEqual(self.client.patch(read, {"read":True}, format="json").status_code, 404)
         self.client.force_authenticate(vet)

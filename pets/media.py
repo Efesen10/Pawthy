@@ -51,7 +51,8 @@ def validated_image(request):
         if len(result) > MAX_UPLOAD:
             raise ValueError("Encoded image too large.")
         return result
-    except (UnidentifiedImageError, OSError, ValueError, Image.DecompressionBombError, Image.DecompressionBombWarning):
+    except (UnidentifiedImageError, OSError, ValueError, SyntaxError,
+            Image.DecompressionBombError, Image.DecompressionBombWarning):
         raise serializers.ValidationError({"image": "Upload a valid still JPEG, PNG or WebP image (up to 16 MP)."})
 
 

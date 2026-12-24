@@ -1,6 +1,6 @@
 # Pawthy — Sprint 4 final integration candidate
 **Technical Lead:** Efe Şen (Efesen10) · 24 December 2026
-**Basis:** verified upstream [main 5a94c0b](https://github.com/HUARGE/Pawthy/commit/5a94c0bc0c14324eda123662deab2d301ebbf274), which includes [#89](https://github.com/HUARGE/Pawthy/pull/89); develop [d84bca9](https://github.com/HUARGE/Pawthy/commit/d84bca9f70155ee2f4e92632d193b34b448463c1) is three commits behind main.
+**Basis:** initially verified on upstream [main 5a94c0b](https://github.com/HUARGE/Pawthy/commit/5a94c0bc0c14324eda123662deab2d301ebbf274), which includes [#89](https://github.com/HUARGE/Pawthy/pull/89). The same backend changes were then applied separately against [develop d84bca9](https://github.com/HUARGE/Pawthy/commit/d84bca9f70155ee2f4e92632d193b34b448463c1) in [PR #90](https://github.com/HUARGE/Pawthy/pull/90) to exclude the eight owner frontend files already in main. See the [verification record](sprint4-candidate-verification.md) for the exact baselines.
 **Status:** candidate backend implementation; **not** an integrated release, final acceptance decision or an approved assignment of work. [#82](https://github.com/HUARGE/Pawthy/issues/82) tested an earlier commit, not this candidate.
 
 ## 1. C4 system context

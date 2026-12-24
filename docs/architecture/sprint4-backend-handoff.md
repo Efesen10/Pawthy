@@ -1,5 +1,5 @@
 # Sprint 4 backend → frontend handoff (candidate)
-**Baseline:** upstream main 5a94c0b, including #89; target integration after the team syncs main back into develop per CONTRIBUTING.md.
+**Baseline:** originally verified against main 5a94c0b (including #89); equivalent backend-only changes are now open in [#90](https://github.com/HUARGE/Pawthy/pull/90) against develop d84bca9. Team synchronization of main into develop remains required for the combined acceptance build.
 **Implementation scope:** Python/Django, models/migrations, OpenAPI, regression tests. No team UI rewrite or upstream merge. Full scope: [#82](https://github.com/HUARGE/Pawthy/issues/82), [#64](https://github.com/HUARGE/Pawthy/issues/64), [#66](https://github.com/HUARGE/Pawthy/issues/66), [#70](https://github.com/HUARGE/Pawthy/issues/70), [#50](https://github.com/HUARGE/Pawthy/issues/50).
 All paths below are under /api/v1; send Bearer token on protected calls and handle standard 401/403/404/422 problem responses.
 
@@ -38,7 +38,7 @@ Change-password success is 204 and invalidates the old token intentionally. Clea
 
 ### Integration gate
 1. Team lead reconciles main/develop. No developer should rebuild on stale develop and overwrite #89.
-2. Apply patch, install requirements, run migrate; review both branches and current ownership before opening focused PR(s).
+2. Review #90, install requirements, and run migrations on the integrated branch. Check the current base and review the backend packages independently before merging.
 3. Owner/vet UI developers connect the above endpoints, preserve owner-vet access boundaries, show loading/error/empty states, and validate stale responses.
 4. QA tests on one commit: two owners, fresh account, media direct URLs, failed appointment/no-op mutations, archive/deceased, read vs completion, deletion/restore, both themes and viewports, cross-session preference/tour.
 5. Release requirement remains PO sign-off and independent QA. Candidate tests cannot substitute for final browser or MySQL concurrency verification.

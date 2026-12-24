@@ -1,6 +1,5 @@
 """Account-scoped preferences; never authorize by an identifier supplied by the client."""
 from django.db import transaction
-from django.utils import timezone
 from rest_framework import serializers
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import IsAuthenticated

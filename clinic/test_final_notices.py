@@ -51,6 +51,8 @@ class NoticeTests(APITestCase):
         self.assertIsNotNone(first.data["read_at"])
         self.assertEqual(self.client.patch(notice_path, {"read":True}, format="json").data["read_at"], first.data["read_at"])
         self.assertEqual(self.client.patch(notice_path, {"read":False}, format="json").status_code, 422)
+        self.assertEqual(self.client.patch(self.notices + "/not-a-uuid",
+                                           {"read": True}, format="json").status_code, 404)
         self.client.force_authenticate(self.other)
         self.assertEqual(self.client.get(self.notices).data["items"], [])
         self.assertEqual(self.client.patch(notice_path, {"read":True}, format="json").status_code, 404)

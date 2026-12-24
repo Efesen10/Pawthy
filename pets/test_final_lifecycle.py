@@ -76,6 +76,50 @@ class FinalLifecycleTests(APITestCase):
         self.assertEqual(self.client.delete(path).status_code, 204)
         self.assertEqual(PersonalPhoto.objects.count(), 0)
 
+    def test_corrupt_png_is_validation_error_in_both_photo_workflows(self):
+        # A PNG may have a readable header but fail Pillow's checksum verification.
+        # This must not turn a malformed user upload into an HTTP 500.
+        payload = bytearray(self.file().read())
+        offset = payload.index(b"IDAT")
+        size = int.from_bytes(payload[offset - 4:offset], "big")
+        payload[offset + 4 + size] ^= 1
+        self.auth(self.owner)
+        response = self.client.post(self.root + "/photos", {
+            "image": SimpleUploadedFile("corrupt.png", bytes(payload), content_type="image/png"),
+        }, format="multipart")
+        self.assertEqual(response.status_code, 422)
+        self.assertEqual(PersonalPhoto.objects.count(), 0)
+        self.auth(self.vet)
+        path = self.root + "/clinical-photo"
+        self.assertEqual(self.client.put(path, {"image": self.file()}, format="multipart").status_code, 200)
+        before = self.client.get(path).content
+        response = self.client.put(path, {
+            "image": SimpleUploadedFile("corrupt.png", bytes(payload), content_type="image/png"),
+        }, format="multipart")
+        self.assertEqual(response.status_code, 422)
+        self.assertEqual(self.client.get(path).content, before)
+
+    def test_media_limits_and_mismatched_photo_ids(self):
+        self.auth(self.owner)
+        path = self.root + "/photos"
+        oversized = SimpleUploadedFile("large.png", b"x" * (5 * 1024 * 1024 + 1))
+        self.assertEqual(self.client.post(path, {"image": oversized}, format="multipart").status_code, 422)
+        for image_format, dimensions in (("GIF", (10, 10)), ("PNG", (4001, 4000))):
+            with self.subTest(image_format=image_format, dimensions=dimensions):
+                buf = BytesIO()
+                Image.new("1", dimensions).save(buf, format=image_format)
+                upload = SimpleUploadedFile("invalid." + image_format.lower(), buf.getvalue())
+                self.assertEqual(self.client.post(path, {"image": upload}, format="multipart").status_code, 422)
+        self.assertEqual(PersonalPhoto.objects.count(), 0)
+        added = self.client.post(path, {"image": self.file()}, format="multipart")
+        self.assertEqual(added.status_code, 201)
+        other_pet = self.make_pet(self.owner)
+        wrong = f"/api/v1/pets/{other_pet.pk}/photos/{added.data['id']}"
+        self.assertEqual(self.client.get(wrong).status_code, 404)
+        self.assertEqual(self.client.delete(wrong).status_code, 404)
+        self.assertEqual(self.client.get(path + "/not-a-uuid").status_code, 404)
+        self.assertEqual(PersonalPhoto.objects.count(), 1)
+
     def test_official_photo_vet_only_owner_read(self):
         path = self.root+"/clinical-photo"
         self.auth(self.owner)
@@ -141,6 +185,8 @@ class FinalLifecycleTests(APITestCase):
         self.assertEqual(self.client.post(detail+"/restore").status_code, 403)
         self.auth(self.vet)
         self.assertEqual(self.client.delete(f"/api/v1/pets/{self.otherpet.pk}/medical-records/{self.record.pk}").status_code, 404)
+        self.assertEqual(self.client.delete(records + "/not-a-uuid").status_code, 404)
+        self.assertEqual(self.client.post(records + "/not-a-uuid/restore").status_code, 404)
         self.assertEqual(self.client.delete(detail).status_code, 204)
         self.assertEqual(self.client.delete(detail).status_code, 204)
         self.assertEqual(self.client.get(records).data["items"], [])
