@@ -9,8 +9,11 @@
 The [follow-up checks](sprint4-followup-checks.md) passed locally on the corrected
 candidate. The new run covers 11 additional browser tests and repeats the original
 20 browser tests, 245 Django tests on SQLite and 4 calendar tests. Six additional
-walkthroughs are documented separately. Windows Edge and product acceptance require
-separate evidence. The original MySQL run and coverage measurement below remain historical.
+walkthroughs are documented separately. The same five form tests also passed in
+[Windows Edge with tr-TR](https://github.com/HUARGE/Pawthy/actions/runs/52011402327).
+[CI #119](https://github.com/HUARGE/Pawthy/actions/runs/52011402155) passed all
+245 Django tests with 96% Python statement coverage. The MySQL result below is from
+26 December. Final product acceptance is still open.
 
 ## 26 December build and results
 

@@ -9,7 +9,8 @@ A pass covers only the stated assertion. Partial means that a test covers some o
 Read the [new execution record](sprint4-followup-checks.md) alongside the 26 December
 baseline below. The new checks cover login and password feedback, multi-pet navigation,
 delayed module loads, same-day record ordering, dialogs and 84 layout combinations.
-The Windows Edge result, catalogue scope and final design approval are separate decisions.
+[Windows Edge with tr-TR](https://github.com/HUARGE/Pawthy/actions/runs/52011402327)
+passed all five form tests. Catalogue scope and final design approval remain open.
 
 ## 26 December baseline
 

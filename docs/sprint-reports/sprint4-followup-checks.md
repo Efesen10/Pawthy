@@ -19,8 +19,20 @@ interface. No shared accounts or demo database were used.
 | Total | 280 | 0 |
 
 The six supplementary walkthroughs below are outside the 280-test total.
-The previous MySQL and coverage results are unchanged. No new MySQL run,
-coverage measurement, SonarQube decision or post-merge result is claimed.
+The MySQL result in the 26 December report is historical.
+
+## GitHub Actions on PR #95
+
+Both checks passed for PR head [`fba586f`](https://github.com/HUARGE/Pawthy/commit/fba586fcbf20d39b6436f1eed614b77a6af07de4).
+
+| Check | Result |
+|---|---|
+| [Windows Edge validation #1](https://github.com/HUARGE/Pawthy/actions/runs/52011402327/job/160814432695) | 5/5 passed on Microsoft Edge 159.0.4402.55 on Windows with browser locale `tr-TR`. |
+| [CI #119](https://github.com/HUARGE/Pawthy/actions/runs/52011402155/job/160814431929) | 245/245 Django tests passed. Python statement coverage was 96%. |
+
+These runs repeat a subset of the 280 tests above. The Edge workflow checks
+the installed browser and its locale. It does not require a Turkish Windows display
+language. A SonarQube decision and post-merge verification remain separate.
 
 ## Findings and retest
 
@@ -40,7 +52,7 @@ candidate passed all 11 checks.
 
 | Reference | Result and evidence |
 |---|---|
-| FUP-01 · Windows Edge | Pending an actual Windows run. The Edge workflow runs five tr-TR validation tests. This local result covers Chromium only. |
+| FUP-01 · Windows Edge | Passed. The five tests covered the unified login, standalone vet login, password change, password visibility controls and owner creation in the Windows run above. |
 | FUP-02 · Login and password | Passed. Blank fields, invalid email and invalid replacement passwords produced English feedback under tr-TR. Invalid client-side values did not submit a request. |
 | FUP-03 · Password controls | Passed. Show and hide preserved the input values and left peer fields masked. |
 | FUP-04 · Owner form | Passed for invalid email, focus, reset and reopen. Additional success feedback was checked separately below. |
@@ -80,5 +92,5 @@ Follow the [browser commands](../../e2e/followup/README.md). Run the existing br
 separately with `python e2e/run_final.py`, the Django suite with
 `python manage.py test --parallel 3` and the calendar suite with
 `node --test frontend/tests/calendar-intervals.test.cjs`. The runner must be free to bind port 8001.
-Record Windows Edge evidence, the integrated commit, its checks and the PO decision
-before completing release acceptance in #82.
+After integration, record the merged commit, its checks, outstanding design and catalogue
+decisions and the PO verdict in #82.
