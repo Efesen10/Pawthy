@@ -4,6 +4,15 @@
 
 A pass covers only the stated assertion. Partial means that a test covers some of the criterion and the remaining work is identified. Open items require review. These statuses do not close GitHub issues or replace the PO decision. Test identifiers refer to the included execution index, the test files in the repository and the 20 browser tests.
 
+## 27 December update
+
+Read the [new execution record](sprint4-followup-checks.md) alongside the 26 December
+baseline below. The new checks cover login and password feedback, multi-pet navigation,
+delayed module loads, same-day record ordering, dialogs and 84 layout combinations.
+The Windows Edge result, catalogue scope and final design approval are separate decisions.
+
+## 26 December baseline
+
 | BUG | Result | Evidence and remaining boundary |
 |---|---|---|
 | 001 | Partial | The old password returns 401 in `test_password_and_tour`. Django covers failed-attempt lockout. Review wording in both portals. |

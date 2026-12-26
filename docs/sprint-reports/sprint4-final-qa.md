@@ -4,7 +4,15 @@
 
 **Recommendation — ready for code review.** The automated checks passed on the local candidate. Final release approval remains with the Product Owner after integration and review of the remaining visual criteria.
 
-## Build and results
+## 27 December follow-up
+
+The [follow-up checks](sprint4-followup-checks.md) passed locally on the corrected
+candidate. The new run covers 11 additional browser tests and repeats the original
+20 browser tests, 245 Django tests on SQLite and 4 calendar tests. Six additional
+walkthroughs are documented separately. Windows Edge and product acceptance require
+separate evidence. The original MySQL run and coverage measurement below remain historical.
+
+## 26 December build and results
 
 Baseline [develop at b4ad0d2](https://github.com/HUARGE/Pawthy/commit/b4ad0d27909b3c968dc4dc7022b2885e6b3d07e7) includes PRs #92, #93 and #94. This follow-up to [#82](https://github.com/HUARGE/Pawthy/issues/82) preserves the earlier QA and PO reports. The backend was unchanged. The final browser run used the baseline with the local logout change in `frontend/js/auth.js` and the accompanying E2E files.
 
@@ -62,6 +70,6 @@ python -m coverage report --fail-under=50
 
 The E2E runner always uses temporary SQLite storage. It generates credentials, seeds synthetic accounts, starts a local server on port 8001 and removes the temporary database on exit. Leave that port free. CHROMIUM_PATH can point to an installed Chromium executable, as used in this run. QA_SCREENSHOTS optionally selects an output directory for layout evidence.
 
-## Sign-off boundary
+## Sign-off boundary on 26 December
 
 The layout sample covered the owner clinical tab with long text and the vet dashboard in light and dark themes at 390, 768 and 1440 px. It checks horizontal overflow only. The [matrix](sprint4-regression-matrix.md) lists the remaining visual, catalogue and browser checks. No new GitHub CI or SonarQube decision is claimed. The team should review the logout change, rerun on the merged SHA, attach CI and current quality-gate evidence, then record the PO decision in #82.
