@@ -1473,13 +1473,16 @@ if (vaccinationForm) {
                 );
             }
         } catch (err) {
+            finishWorkspaceLoading(err);
             contextReady = false;
             pets = [];
             records = [];
             field("createVaccinationButton").disabled = true;
             table.replaceChildren();
             message.textContent = "Unable to load records: " + err.message;
+            return;
         }
+        finishWorkspaceLoading();
     }
 
     initialize();
@@ -4339,7 +4342,7 @@ if (observationsTable) {
 
             pets.forEach(pet => {
                 petSelect.add(new Option(
-                    scoped ? pet.name : context ? pet.name : `${pet.name} (${pet.owner_id})`,
+                    scoped ? pet.name : `${pet.name} (${pet.owner_id})`,
                     pet.id
                 ));
             });
@@ -4357,8 +4360,9 @@ if (observationsTable) {
                 petSelect.value = petId;
                 await loadObservations();
             }
-
+            finishWorkspaceLoading();
         } catch (error) {
+            finishWorkspaceLoading(error);
             message.textContent =
                 error.message || "Unable to load pets.";
         }
@@ -4652,10 +4656,8 @@ if (clinicalTable) {
 
             records = loadedRecords.sort((a, b) =>
                 b.visit_date.localeCompare(a.visit_date) ||
-                String(b.created_at || "").localeCompare(
-                    String(a.created_at || "")
-                ) ||
-                String(a.id).localeCompare(String(b.id))
+                // Match the medical-record API's descending ID tie-break.
+                String(b.id).localeCompare(String(a.id))
             );
 
             search.disabled = false;
@@ -4663,8 +4665,9 @@ if (clinicalTable) {
             renderClinicalRecords();
             field("createClinicalButton").disabled = deletedMode;
             field("createClinicalButton").hidden = deletedMode;
-
+            finishWorkspaceLoading();
         } catch (error) {
+            finishWorkspaceLoading(error);
             message.textContent =
                 error.message || "Unable to load clinical records.";
         }
