@@ -1,0 +1,428 @@
+PAWTHY - SPRINT 4 FINAL REQUIREMENTS VERIFICATION REPORT
+=========================================================
+
+Project: Pawthy - Pet Health Portal
+Course: SENG 321 - Software Engineering | Team 10
+Prepared by: Deniz Alagöz - Product Owner / Requirements Engineer
+Date: 27 December 2026
+Version: 2.0 (consolidated final review)
+Manual PO baseline: develop b4ad0d27909b3c968dc4dc7022b2885e6b3d07e7
+Related issue: #82
+Product decision: ACCEPTED WITH MINOR LIMITATIONS
+
+1. PURPOSE AND FINAL DISPOSITION
+---------------------------------
+
+This report consolidates the 22 December Requirements Verification
+Report and its later verification addendum. It supersedes their
+delivery-status conclusions while preserving their earlier results as
+historical evidence. It includes the targeted 24 and 26 December PO
+retests and the independent QA follow-up integrated on 27 December.
+
+The final focused 26 December acceptance checklist records 11 PASS,
+1 PARTIAL and 0 FAIL across 12 checks. The earlier owner reminder,
+My Appointments and signed-in clinic calendar blockers passed the
+targeted retests. The PO confirms that the team has approved the
+current project scope and accepted the remaining minor limitations.
+No further product-scope decision or newly requested feature is
+outstanding for submission.
+
+Status terminology:
+- Accepted: approved product disposition for the delivered scope.
+- PASS (sampled): the named scenario passed on its recorded baseline,
+  not a claim that all underlying criteria were tested.
+- QA evidence: independent reported tests, distinguished from PO tests.
+- Accepted limitation: known restriction or minor issue that is not a
+  release blocker; not a false PASS or an assertion of implementation.
+
+The exact original FR/BR and AC-level historical observations are
+preserved in the 22 December report. No new manual, Docker, MySQL,
+browser or SonarQube test execution is claimed in this final report.
+The final approved release is identified separately at submission.
+
+2. FINAL REQUIREMENTS TRACEABILITY
+----------------------------------
+
+The fourteen user-story references below follow the Sprint 2 SRS working
+draft used in the earlier verification report. Grouped FR/BR references
+retain that report's traceability. They summarize requirements rather
+than reproduce the canonical SRS. The 22 December report retains the
+individual criterion-level observations and original findings.
+
+US-01 - Create Owner Account and Link Pet Profiles
+FR-01.1-01.9 | S4-01, S4-06, S4-09 | #63, #68
+Assessment: Accepted; core workflows sampled.
+Clinic-provisioned account creation and pet linking were demonstrated
+in the earlier manual reviews. The 24 December onboarding retest
+passed and the 26 December email validation and pet-switching checks
+passed. Unique account identities and owner/vet separation remain
+required; unnecessary technical identifiers are a minor UI limitation.
+The final PO review does not exhaust every contact-editing or field
+validation boundary.
+
+US-02 - Temporary Password and First Login
+FR-02.1-02.13 | S4-06, S4-08 | #68, #70
+Assessment: Accepted; core workflows sampled.
+Temporary credentials, mandatory password replacement and subsequent
+login were demonstrated in earlier/manual retests. QA reported the
+replacement-password workflow and English validation. Administrator-
+assisted veterinarian password recovery is accepted for this release.
+No claim is made that every credential-storage, revocation or recovery
+security property was independently verified by the PO.
+
+US-03 - Role-Based Access and Owner Record Management
+FR-03.1-03.12 | S4-02, S4-04, S4-06, S4-09, S4-14
+Assessment: Accepted; supported by manual and QA evidence.
+Separate role portals, own-pet record access and owner diary management
+were sampled. The owner appointment/calendar gaps were resolved in the
+24 December retest. Personal and official photos passed on 26 December.
+QA includes role, isolation and lifecycle checks; visual read-only
+controls alone are not evidence of API authorization. Full negative
+permission and media-access coverage is not claimed by the PO.
+
+US-04 - Pet Profile Management
+FR-04.01-04.22 | S4-01, S4-09, S4-14-S4-16 | #63, #70
+Assessment: Accepted; core and carryover features sampled.
+Pet profile viewing and pet switching were verified. Notes, personal
+gallery, official photo, archive/restore and birthday greeting passed
+the 26 December focused review. QA also reports veterinarian lifecycle
+and photo-management coverage. Individual species, microchip, estimated
+date, deceased-state and upload edge cases are not inferred from these
+sampled passes.
+
+US-05 - Record Health Observations
+FR-05.1-05.15 | S4-04, S4-08 | #66, #70
+Assessment: Accepted; previously sampled, independently supported.
+Multiple entries per day, optional notes, normal/concern observations,
+owner edit/delete and veterinarian viewing were demonstrated earlier.
+QA reports diary behavior and per-pet checks. No diagnosis is inferred
+from owner-reported observations. Full date/time and symptom-selection
+boundary coverage is not claimed by the PO.
+
+US-06 - Health Diary History and Analytics
+FR-06.1-06.13 | S4-04 | #66
+Assessment: Accepted; previously sampled, independently supported.
+History, distinct-day symptom frequency and no-data handling were
+sampled in earlier reviews and supported by QA. Unrecorded days are
+unknown, not healthy days. The user interface is accepted; exact
+Figma parity and every period/filter boundary are not asserted.
+
+US-07 - Add and Manage Veterinary Clinical Records
+FR-07.01-07.16 | S4-05, S4-13 | #67
+Assessment: Accepted; manual samples and QA lifecycle evidence.
+Creation, editing and record visibility were demonstrated earlier.
+Long-text presentation and ordering corrections were sampled or
+reported by QA. Clinical soft-delete/restore is included in the QA
+candidate evidence, not a separate 26 December PO test. Ordinary
+owner mutations remain outside the approved clinical-record permissions.
+
+US-08 - View Medical Records
+SRS section 3.8, numbered FRs 1-7 and AC-08 | S4-05, S4-13 | #67
+Assessment: Accepted; core read-only flow sampled.
+Owners see their selected pet's clinical history and veterinarian-
+entered fields. QA supports lifecycle and owner read-only visibility.
+The soft-delete/restore effect and authorization are supported by QA
+rather than a new manual retest of every optional field and edge case.
+
+US-09 - Manage Vaccination Information
+FR-09.01-09.20 | S4-03, S4-15 | #50; related #65
+Assessment: Accepted with catalogue limitation.
+Vaccination history, next-due dates and linked follow-up behavior were
+demonstrated. The accepted release has limited preset names and
+supports manual vaccine names. The QA report records Rabies as the
+cat/dog preset; other species use manual names. A broader species-
+specific catalogue is not claimed as implemented. Ordinary vaccination
+deletion is excluded from the approved scope.
+
+US-10 - View Vaccination Reminders
+FR-10.01-10.20 | S4-03, S4-15 | #50; related #65
+Assessment: Accepted; earlier owner-facing blocker resolved.
+Active reminders, completed history and read state passed targeted
+retests. The QA evidence covers the seven-day window and owner
+isolation. A due date drives reminders; an appointment alone does
+not create one. Completion is linked to an administered follow-up
+vaccination. The app uses in-app notifications, not SMS or email.
+The 26 December PO result does not alone establish every deceased-
+state, due-date or reminder-transition edge case.
+
+US-11 - Manage Clinic Appointment Availability
+FR-11.01-11.18 | S4-02 | #64
+Assessment: Accepted; earlier authenticated calendar blocker resolved.
+Weekly schedules, blocked intervals and appointment interaction were
+sampled previously. Signed-in owner calendar access passed on
+24 December; QA reports calendar privacy and boundary coverage.
+Owners view availability and contact the clinic, without booking
+online. The PO accepts the present calendar presentation.
+
+US-12 - Clinic Appointment Management
+FR-12.01-12.22 | S4-02, S4-10 | #64
+Assessment: Accepted; earlier owner-appointment blocker resolved.
+Veterinarian appointment creation/update/cancellation and conflict
+prevention were sampled. My Appointments passed on 24 December and
+appointment notifications passed on 26 December. The approved strict
+scheduling policy supersedes older override provisions: appointments
+outside working hours, within blocked intervals, or overlapping other
+appointments are rejected. Owners cannot book, reschedule or cancel
+directly. QA supports minute-boundary and privacy checks.
+
+US-13 - Light/Dark Mode Management
+SRS section 3.13 BR-13.01-13.05 | S4-07, S4-11 | #69
+Assessment: Accepted; account preference sampled.
+Both portals have theme controls. Account-based theme persistence
+passed the 26 December review; QA reports page/theme/width checks.
+The interface is accepted with minor visual limitations; exact visual
+parity and every cross-device or accessibility case are not claimed.
+
+US-14 - First-Time Owner Guided Tour
+FR-14.01-14.16 | S4-12, S4-06, S4-08
+Assessment: Accepted; persistence sampled.
+The earlier tutorial trigger and completion were demonstrated.
+Tutorial persistence passed the 26 December review. The QA candidate
+reports first-login/password replacement evidence. The final manual
+test was not a separate exhaustive test of every Back/Skip/Help
+transition, actor restriction or presentation detail.
+
+3. SPRINT 4 WORK-PACKAGE VERIFICATION
+-------------------------------------
+
+S4-01 - Veterinarian owner-first navigation (#63)
+Status: PASS (sampled).
+Owner-to-pet navigation previously passed; 26 December pet-switching
+retest passed. QA follow-up reports correct selected-pet context and
+loading behavior. Issue #63 was closed following the PO review.
+
+S4-02 - Clinic calendar and owner appointments (#64)
+Status: PASS (sampled).
+Signed-in calendar and My Appointments passed the 24 December retest.
+Appointment notifications passed on 26 December. QA candidate covers
+overlap, minute boundaries, calendar privacy and owner restrictions.
+The owner does not book, change or cancel appointments online.
+
+S4-03 - Vaccination management and reminders (#50)
+Status: Accepted with catalogue limitation; core scenarios PASS (sampled).
+Active reminders, completed history and notification read state passed
+the PO retests. QA reports the seven-day boundary and isolation checks.
+The 27 December QA report records one Rabies preset for cat/dog and
+manual custom vaccine names. Other species have no preset list.
+A broader species-specific catalogue is not claimed as implemented.
+The PO reports team acceptance of the present release and limitations.
+
+S4-04 - Health diary, history and analytics (#66)
+Status: PASS (historical/sample evidence).
+Previously observed create, edit, delete, history and chart behavior
+is supported by QA diary and distinct-day checks. Days without an
+observation are not assumed healthy. Full visual and edge-case coverage is not claimed.
+
+S4-05 - Clinical record presentation and readability (#67)
+Status: PASS (sampled); QA fixes integrated in PR #95.
+Long-text wrapping and readable labels passed previously. QA follow-up
+reports fixes for same-day ordering, loading feedback and modal layout.
+Date formatting still differs between portals; final visual design
+parity is not asserted.
+
+S4-06 - Authentication, password and form feedback (#68)
+Status: PASS (sampled) with accepted minor limitation.
+24 December owner onboarding/password-change checks passed. English
+email validation passed on 26 December. The QA candidate reports
+English form feedback in Windows Edge with Turkish locale.
+Veterinarian password recovery remains administrator-assisted.
+
+S4-07 - Responsive design and consistency (#69)
+Status: Accepted with Minor Limitations (technical IDs: PARTIAL).
+Technical IDs remain occasionally visible. The PO accepts this as a
+low-priority UI issue. Other earlier label, theme and overflow samples
+passed; QA reports 84 page/theme/width checks on its candidate.
+The PO approved the current UI/UX and accepted minor visual discrepancies.
+Issue #69 was closed. Exact Figma parity, full accessibility and consistent
+date formatting are not claimed.
+
+S4-08 - Session reliability and safe unsaved-form behavior (#70)
+Status: Investigation completed; sampled session tests PASS.
+The archive filter and sampled login/reauthentication workflows passed.
+QA reproduced and fixed a sign-out race in PR #95. The candidate
+passed the controlled browser test; PR #95 is merged and post-merge CI
+passed. The original archived-pets incident was not reproduced, and its
+root cause remains unestablished. Issue #70 was closed; this does not
+prove full draft recovery or every possible session edge case.
+
+S4-09 - Owner personal notes and personal photo gallery
+Status: PASS (26 December PO).
+Both notes and photo gallery passed the final targeted acceptance list.
+
+S4-10 - In-app appointment update/cancellation notifications
+Status: PASS (26 December PO).
+Appointment notifications passed. Independent QA candidate reports
+durable notices, update/cancellation visibility and isolation checks.
+
+S4-11 - Account-level Light/Dark Mode
+Status: PASS (26 December PO).
+Account-based theme persistence passed the final targeted checklist.
+
+S4-12 - First-time owner guided tour
+Status: PASS (26 December PO).
+Tutorial persistence passed. Earlier first-login tutorial and the QA
+candidate's replacement-password workflow also passed.
+
+S4-13 - Clinical record soft-delete and restoration
+Status: VERIFIED BY QA CANDIDATE / PO sample not repeated.
+PR #92 integrated the veterinarian lifecycle controls. QA evidence
+includes clinical record soft-delete/restore and owner read-only
+visibility. This scenario was not a separate item in the 26 December
+PO checklist; the QA evidence is retained in the delivery record.
+
+S4-14 - Official pet photo
+Status: PASS (26 December PO).
+The official pet-photo scenario passed; QA also reports veterinarian
+photo-management coverage. The private gallery remains separate.
+
+S4-15 - Archive, deceased status and data lifecycle
+Status: PASS (archive/restore sampled).
+Owner archive/restoration passed. Independent QA evidence covers
+veterinarian clinical status. The full deceased-state history, reminder
+suppression and authorization boundaries are not inferred from the
+owner archive result alone.
+
+S4-16 - Birthday greeting
+Status: PASS (26 December PO).
+The birthday greeting was implemented and passed, so it is not recorded
+as deferred. All birthday edge cases are not independently certified.
+
+4. DATA, INTERFACE AND NON-FUNCTIONAL EVIDENCE
+----------------------------------------------
+
+The detailed 22 December data/interface/NFR matrix is retained as
+historical evidence. The following is its final delivery disposition.
+Product acceptance is not a claim of exhaustive certification.
+
+Data requirements (DR-01-28 and SRS data/privacy sections):
+- Owner and pet linkage, diary/clinical/vaccination records and
+  appointment relationships were sampled in functional workflows.
+- Reminder history, linked completion, private/official photos, saved
+  preferences and archive/restore have PO or independent QA evidence.
+- The QA report contains RBAC, isolation, database and lifecycle
+  testing. Full database schema, privacy, credential/audit and every
+  negative constraint were not independently certified by the PO.
+
+Software interface, communication and implementation constraints:
+- Django/REST, browser interfaces and database integration are
+  documented. API contract and architecture references are provided.
+- The earlier missing owner reminder/appointment integrations were
+  corrected and the focused workflows passed the PO retests.
+- In-app notification scope, role restrictions and no owner online
+  booking remain the approved product rules. Public hosting is not
+  part of the delivered local setup.
+
+Non-functional requirements:
+- NFR-01-08: role/authentication, schedule, analytics, data lifecycle,
+  API and session behavior have manual and/or automated evidence.
+  This does not establish every security or concurrency property.
+- NFR-09: minute/boundary scenarios have QA support; exact cross-
+  portal date format consistency is not claimed.
+- NFR-10-14: no measured performance, uptime, fault-tolerance or
+  formal participant usability target is claimed in this report.
+- NFR-15-16: upload flows, responsive/theme and visual samples have
+  evidence; no blanket upload-security or accessibility certification.
+
+Independent evidence: 245 Django tests and 96% Python statement
+coverage on post-merge CI runs. QA reported 245 Django, 31 browser and
+4 calendar tests passing locally on its 27 December follow-up
+candidate. MySQL and SonarQube results belong to their documented
+earlier runs, and the earlier Docker startup check is not a new final
+release test. See the linked QA and technical reports for details.
+
+5. FINAL PRODUCT DECISIONS AND ACCEPTED LIMITATIONS
+----------------------------------------------------
+
+- Current scope, UI/UX and delivery approach: approved by the team as
+  reported by the Product Owner. No further scope decision remains.
+- Technical identifiers: occasional unnecessary ID display is accepted
+  as a low-priority cosmetic limitation. Operational Owner IDs required
+  for authentication and account identification remain available.
+- Veterinarian recovery: authorized administrator-assisted recovery is
+  accepted for the current single-clinic release. Self-service recovery
+  is not provided.
+- Vaccination catalogue: the limited preset catalogue with manual custom
+  names is accepted for delivery. Broader species-specific presets are
+  not claimed as implemented. Ordinary vaccination deletion is excluded.
+- Appointments: reject outside-hours, blocked and overlapping intervals;
+  the prior override option is superseded. Owners can view availability
+  and their own appointments but cannot create, reschedule or cancel.
+- In-app notifications, seven-day vaccination reminder window and
+  linked completion are retained. SMS/email, payments and AI are not
+  part of the product.
+- Notes, photos, tutorial, account theme, birthday greeting and clinical
+  soft-delete/restore remain in the approved Sprint 4 scope. Record
+  observed implementation evidence rather than mark untested edges PASS.
+- Current calendar, charts and other UI presentation are accepted.
+  Exact Figma parity, complete accessibility and identical date
+  formatting are not claimed.
+- Public hosting was not performed. Documented local Docker startup
+  is the delivery method. No production security or uptime guarantee
+  is asserted.
+
+6. EVIDENCE AND DELIVERY TRACEABILITY
+--------------------------------------
+Historical reports and retests are kept separate from the 27 December
+QA candidate:
+- 22 December Requirements Verification Report (original baseline):
+  https://github.com/HUARGE/Pawthy/blob/e4a17da208d3b3f3293402fb955b7e6e7efac24c/docs/Sprint%204%20Requirements%20Verification%20Report
+- 24 December Pawthy_Sprint4_Manual_Retest_Report.txt.
+- 26 December Pawthy_Sprint4_Final_Acceptance_Report.txt.
+- QA candidate and follow-up: https://github.com/HUARGE/Pawthy/pull/95
+- CI for tested PO build:
+  https://github.com/HUARGE/Pawthy/actions/runs/51783840754
+- Candidate follow-up CI:
+  https://github.com/HUARGE/Pawthy/actions/runs/52011402155
+
+The final focused manual baseline is b4ad0d2. Newer QA fixes are
+merged in PR #95 at 5b1e3d7. The PO-related issues #63, #64, #66,
+#67, #68, #69 and #70 are closed; #82 remains open for final closeout.
+Main and develop CI both passed 245 Django tests with 96% Python
+statement coverage. The latest Scrum Master reports were merged in #98.
+
+Merged QA evidence:
+https://github.com/HUARGE/Pawthy/blob/e4a17da208d3b3f3293402fb955b7e6e7efac24c/docs/sprint-reports/sprint4-final-qa.md
+https://github.com/HUARGE/Pawthy/blob/e4a17da208d3b3f3293402fb955b7e6e7efac24c/docs/sprint-reports/sprint4-followup-checks.md
+https://github.com/HUARGE/Pawthy/actions/runs/52096531380
+https://github.com/HUARGE/Pawthy/actions/runs/52099677383
+https://github.com/HUARGE/Pawthy/actions/runs/52104383363
+
+Scrum Master documentation:
+https://github.com/HUARGE/Pawthy/blob/e4a17da208d3b3f3293402fb955b7e6e7efac24c/docs/sprint-reports/SPRINT4_SCRUM_MASTER_REPORT.md
+https://github.com/HUARGE/Pawthy/blob/e4a17da208d3b3f3293402fb955b7e6e7efac24c/docs/sprint-reports/SPRINT4_SUBMISSION_CHECKLIST.md
+
+Other supporting references:
+- Earlier Sprint 4 PO acceptance review:
+  https://github.com/HUARGE/Pawthy/blob/e4a17da208d3b3f3293402fb955b7e6e7efac24c/docs/Sprint%204%20Product%20Owner%20Acceptance%20Review
+- Sprint 4 original scope: Pawthy_Sprint4_Final_Scope_and_Acceptance_Criteria.txt
+  (17 December 2026).
+- UI/UX design reference (DESIGN-01-06):
+  https://www.figma.com/design/C4DZKxnmPSF7D4CARQjhJ9/pawthy-qa-n-uiux-improv?node-id=10-9
+- C4 architecture:
+  https://github.com/HUARGE/Pawthy/blob/e4a17da208d3b3f3293402fb955b7e6e7efac24c/docs/architecture/c4-architecture.md
+- API contract:
+  https://github.com/HUARGE/Pawthy/blob/e4a17da208d3b3f3293402fb955b7e6e7efac24c/api/openapi.yaml
+- Technical debt:
+  https://github.com/HUARGE/Pawthy/blob/e4a17da208d3b3f3293402fb955b7e6e7efac24c/docs/technical-debt-report.md
+
+7. FINAL PRODUCT OWNER DISPOSITION
+------------------------------------
+
+ACCEPTED WITH MINOR LIMITATIONS.
+
+The Product Owner has completed the requirements review, documented
+the corrected findings, and confirmed team approval of the current
+product and remaining limitations. The previous CHANGES REQUIRED
+disposition is superseded for the accepted scope. There are no further
+product decisions outstanding.
+
+Only administrative delivery steps remain: include the final PO
+documents, close issue #82, integrate documentation into main, record the
+final release tag/SHA and corresponding CI evidence, and submit the
+package. These are release-documentation steps, not new product
+requirements or another manual acceptance cycle.
+
+The acceptance decision and evidence boundary do not replace the
+canonical SRS or establish that every possible test condition passed.
+
+END OF REPORT
