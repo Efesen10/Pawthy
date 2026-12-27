@@ -2353,7 +2353,7 @@ html[data-theme="dark"] .pet-overview-edit {
 }
 
 .pet-reminder-panel td button {
-    background: #729D79;
+    background: var(--primary);
     color: #FFFFFF;
     padding: 8px 12px;
     white-space: nowrap;
@@ -2452,7 +2452,7 @@ html[data-theme="dark"] .pet-overview-edit {
 }
 
 .pet-vaccination-panel td button {
-    background: #729D79;
+    background: var(--primary);
     color: #FFFFFF;
     padding: 8px 12px;
     white-space: nowrap;
@@ -2521,7 +2521,7 @@ html[data-theme="dark"] .pet-vaccination-title {
 }
 
 .pet-clinical-panel td button {
-    background: #729D79;
+    background: var(--primary);
     color: #FFFFFF;
     padding: 8px 12px;
     white-space: nowrap;
@@ -2634,7 +2634,7 @@ html[data-theme="dark"] .pet-clinical-title {
 }
 
 .pet-observation-panel td button {
-    background: #729D79;
+    background: var(--primary);
     color: #FFFFFF;
     white-space: nowrap;
 }
@@ -3459,6 +3459,8 @@ html[data-theme="dark"] :is(#clinicalDetailsModal, #vaccinationDetailsModal) .cl
 
 html[data-theme="dark"] .owner-modal button[type="submit"]:not(:disabled),
 html[data-theme="dark"] #editClinicalButton:not(:disabled),
+html[data-theme="dark"] #editVaccinationButton:not(:disabled),
+html[data-theme="dark"] #clinicalLifecycleButton:not(:disabled),
 html[data-theme="dark"] .owners-table td button:not(:disabled),
 html[data-theme="dark"] .daily-schedule-table button:not(:disabled),
 html[data-theme="dark"] .quick-date-trigger:not(:disabled) {
@@ -3476,7 +3478,7 @@ html[data-theme="dark"] :is(#clinicalDetailsModal, #vaccinationDetailsModal) .cl
     color: #E8F0EA;
 }
 
-html[data-theme="dark"] :is(#closeClinicalDetails, #closeVaccinationDetails) {
+html[data-theme="dark"] :is(#clinicalDetailsModal, #vaccinationDetailsModal) :is(#closeClinicalDetails, #closeVaccinationDetails) {
     background: #24332B;
     color: #E8F0EA;
     border: 1px solid #83A688;
@@ -4066,6 +4068,15 @@ html[data-theme="dark"] .pet-overview-active {
     white-space: pre-wrap;
 }
 
+/* Let the table scroll within its panel before splitting a date. */
+.pet-vaccination-panel td:nth-last-child(2),
+.pet-vaccination-panel td:nth-last-child(3),
+.pet-clinical-panel td:first-child,
+.pet-reminder-panel td:nth-child(2) {
+    white-space: nowrap;
+    overflow-wrap: normal;
+}
+
 .pet-overview-details dd {
     height: auto;
     min-height: 0;
@@ -4118,4 +4129,74 @@ html[data-theme="dark"] .pet-overview-active {
     .quick-date-panel {
         max-width: 100%;
     }
+}
+
+
+/* Sprint 4 Clinical Profile Photo */
+
+.clinical-profile-photo {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 16px;
+    min-width: 0;
+}
+
+.clinical-photo-frame {
+    width: 112px;
+    height: 112px;
+    max-width: 100%;
+    border-radius: 16px;
+    border: 1px solid var(--border);
+    background: var(--background);
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+}
+
+.clinical-photo-frame span {
+    font-size: 38px;
+}
+
+.clinical-photo-frame img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.clinical-photo-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+    width: 100%;
+}
+
+.clinical-photo-actions button {
+    font-size: 13px;
+    padding: 8px 12px;
+    border-radius: 8px;
+    cursor: pointer;
+}
+
+.clinical-photo-remove {
+    color: var(--danger);
+    background: var(--background);
+    border: 1px solid var(--border);
+}
+
+.clinical-photo-status {
+    color: var(--danger);
+    font-size: 13px;
+    overflow-wrap: anywhere;
+}
+
+.clinical-photo-status:empty {
+    display: none;
+}
+
+#petPhotoPreview[hidden],
+.clinical-photo-frame [hidden] {
+    display: none !important;
 }

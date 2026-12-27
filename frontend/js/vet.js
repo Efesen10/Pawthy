@@ -172,7 +172,9 @@ async function apiRequest(path, options = {}) {
     const response = await fetch(`${API_BASE}${path}`, {
         ...options,
         headers: {
-            "Content-Type": "application/json",
+            ...(options.body instanceof FormData
+                ? {}
+                : {"Content-Type": "application/json"}),
             Authorization: `Bearer ${token}`,
             ...options.headers
         }
@@ -194,6 +196,10 @@ async function apiRequest(path, options = {}) {
 
         window.location.replace("vet-login.html");
         throw new Error(message);
+    }
+
+    if (response.ok && options.responseType === "blob") {
+        return response.blob();
     }
 
     const data = response.status === 204
@@ -245,6 +251,32 @@ if (
     const saveOwner = document.getElementById("saveOwnerButton");
     const createError = document.getElementById("createOwnerError");
 
+    // English validation for the Create Pet Owner form
+    const ownerFields = [
+        ["ownerFullName", "Please enter the owner's full name."],
+        ["ownerPhone", "Please enter a phone number."],
+        ["ownerEmail", "Please enter a valid email address."]
+    ];
+
+    ownerFields.forEach(([id, message]) => {
+        const input = document.getElementById(id);
+
+        input.addEventListener("input", () => {
+            input.setCustomValidity("");
+        });
+
+        input.addEventListener("invalid", () => {
+            input.setCustomValidity(message);
+        });
+    });
+
+    createForm.addEventListener("reset", () => {
+        ownerFields.forEach(([id]) => {
+            document.getElementById(id).setCustomValidity("");
+        });
+    });
+
+
     let nextCursor = null;
     let searchTimer;
     let requestNumber = 0;
@@ -276,7 +308,6 @@ if (
         const row = document.createElement("tr");
 
         const values = [
-            owner.id,
             owner.full_name,
             owner.phone_number,
             owner.email || "—"
@@ -412,19 +443,52 @@ if (
     createForm.addEventListener("submit", async event => {
         event.preventDefault();
 
-        saveOwner.disabled = true;
+        if (saveOwner.disabled) return;
         createError.textContent = "";
 
+        const fullName = document.getElementById("ownerFullName");
+        const phone = document.getElementById("ownerPhone");
+        const email = document.getElementById("ownerEmail");
+
+        function showValidationError(field, message) {
+            createError.textContent = message;
+            field.focus();
+        }
+
+        if (!fullName.value.trim()) {
+            showValidationError(fullName, "Full name is required.");
+            return;
+        }
+
+        if (!phone.value.trim()) {
+            showValidationError(phone, "Phone number is required.");
+            return;
+        }
+
+        const normalizedPhone = phone.value.trim().replace(/[\s\-()]/g, "");
+
+        if (!/^\+?[0-9]{7,15}$/.test(normalizedPhone)) {
+            showValidationError(phone, "Enter 7-15 digits, optionally prefixed by +.");
+            return;
+        }
+
+        if (!email.value.trim()) {
+            showValidationError(email, "Email is required.");
+            return;
+        }
+
+        if (email.validity.typeMismatch || email.value.trim().length > 254) {
+            showValidationError(email, "Enter a valid email address.");
+            return;
+        }
+
         const payload = {
-            full_name: document.getElementById("ownerFullName").value.trim(),
-            phone_number: document.getElementById("ownerPhone").value.trim()
+            full_name: fullName.value.trim(),
+            phone_number: normalizedPhone,
+            email: email.value.trim()
         };
 
-        const email = document.getElementById("ownerEmail").value.trim();
-
-        if (email) {
-            payload.email = email;
-        }
+        saveOwner.disabled = true;
 
         try {
             const data = await apiRequest("/pet-owners", {
@@ -1409,13 +1473,16 @@ if (vaccinationForm) {
                 );
             }
         } catch (err) {
+            finishWorkspaceLoading(err);
             contextReady = false;
             pets = [];
             records = [];
             field("createVaccinationButton").disabled = true;
             table.replaceChildren();
             message.textContent = "Unable to load records: " + err.message;
+            return;
         }
+        finishWorkspaceLoading();
     }
 
     initialize();
@@ -2503,6 +2570,8 @@ function openPetEditor(pet) {
     editPetForm.reset();
 
     field("editPetId").value = pet.id;
+    field("editClinicalStatus").value = pet.clinical_status;
+    field("editClinicalStatus").dataset.original = pet.clinical_status;
     const ownerField = field("editPetOwner");
     ownerField.value = "Loading owner...";
 
@@ -2625,6 +2694,23 @@ if (editPetForm) {
             microchip_status: microchip.value.toUpperCase()
         };
 
+        const clinicalStatus = field("editClinicalStatus");
+
+        if (clinicalStatus.value !== clinicalStatus.dataset.original) {
+            const confirmed = window.confirm(
+                "Change clinical status to " +
+                displayLabel(clinicalStatus.value) +
+                "? Existing health records will be retained."
+            );
+
+            if (!confirmed) {
+                button.disabled = false;
+                return;
+            }
+
+            payload.clinical_status = clinicalStatus.value;
+        }
+
         if (payload.species_code === "OTHER") {
             payload.other_species_name = field("editOtherSpecies").value.trim();
         }
@@ -2657,95 +2743,243 @@ if (editPetForm) {
 }
 
 
-// Clinical Profile Photo Preview
+// Clinical Profile Photo Integration
 
 const petPhotoForm = document.getElementById("petPhotoForm");
 
-if (petPhotoForm) {
+function clinicalPhotoPath(petId) {
+    return `/pets/${encodeURIComponent(petId)}/clinical-photo`;
+}
 
-    const photoModal = document.getElementById("petPhotoModal");
-    const photoInput = document.getElementById("petPhotoInput");
+function mountClinicalPhoto(card, pet, editable = false) {
+    const section = document.createElement("div");
+    section.className = "clinical-profile-photo";
+
+    const frame = document.createElement("div");
+    frame.className = "clinical-photo-frame";
+
+    const placeholder = document.createElement("span");
+    placeholder.textContent = "🐾";
+    placeholder.setAttribute("aria-label", "No clinical profile photo");
+
+    const image = document.createElement("img");
+    image.alt = `${pet.name} clinical profile photo`;
+    image.hidden = true;
+
+    frame.append(placeholder, image);
+    section.appendChild(frame);
+
+    const status = document.createElement("p");
+    status.className = "clinical-photo-status";
+    status.setAttribute("role", "status");
+
+    let objectUrl = null;
+    const token = sessionStorage.getItem("pawthy_token");
+
+    if (pet.clinical_photo_url) {
+        apiRequest(clinicalPhotoPath(pet.id), {
+            responseType: "blob"
+        }).then(blob => {
+            if (sessionStorage.getItem("pawthy_token") !== token ||
+                !section.isConnected) return;
+
+            objectUrl = URL.createObjectURL(blob);
+            image.src = objectUrl;
+            image.hidden = false;
+            placeholder.hidden = true;
+        }).catch(() => {
+            status.textContent = "Unable to load profile photo.";
+        });
+    }
+
+    image.addEventListener("error", () => {
+        image.hidden = true;
+        placeholder.hidden = false;
+        status.textContent = "Unable to display profile photo.";
+        if (objectUrl) URL.revokeObjectURL(objectUrl);
+        objectUrl = null;
+    });
+
+    window.addEventListener("pagehide", event => {
+        if (!event.persisted && objectUrl) {
+            URL.revokeObjectURL(objectUrl);
+        }
+    });
+
+    if (editable && petPhotoForm) {
+        const actions = document.createElement("div");
+        actions.className = "clinical-photo-actions";
+
+        const upload = document.createElement("button");
+        upload.type = "button";
+        upload.textContent = pet.clinical_photo_url
+            ? "Change Photo" : "Upload Photo";
+
+        upload.addEventListener("click", () => {
+            document.getElementById("photoPetId").value = pet.id;
+            document.getElementById("savePetPhotoButton").textContent =
+                pet.clinical_photo_url ? "Replace Photo" : "Upload Photo";
+            document.getElementById("petPhotoModal").showModal();
+        });
+
+        actions.appendChild(upload);
+
+        if (pet.clinical_photo_url) {
+            const remove = document.createElement("button");
+            remove.type = "button";
+            remove.textContent = "Remove Photo";
+            remove.className = "clinical-photo-remove";
+
+            remove.addEventListener("click", async () => {
+                if (!confirm("Remove this clinical profile photo?")) return;
+
+                remove.disabled = true;
+                upload.disabled = true;
+                status.textContent = "";
+
+                try {
+                    await apiRequest(clinicalPhotoPath(pet.id), {
+                        method: "DELETE"
+                    });
+                    location.reload();
+                } catch (error) {
+                    status.textContent = error.message;
+                    remove.disabled = false;
+                    upload.disabled = false;
+                }
+            });
+
+            actions.appendChild(remove);
+        }
+
+        section.appendChild(actions);
+    }
+
+    section.appendChild(status);
+    card.appendChild(section);
+}
+
+if (petPhotoForm) {
+    const modal = document.getElementById("petPhotoModal");
+    const input = document.getElementById("petPhotoInput");
     const preview = document.getElementById("petPhotoPreview");
     const placeholder = document.getElementById("petPhotoPlaceholder");
     const error = document.getElementById("petPhotoError");
+    const save = document.getElementById("savePetPhotoButton");
+    const cancel = document.getElementById("cancelPetPhotoButton");
 
     let previewUrl = null;
+    let busy = false;
 
-    function clearPhotoPreview() {
-
-        if (previewUrl) {
-            URL.revokeObjectURL(previewUrl);
-            previewUrl = null;
-        }
-
+    function clearPreview() {
+        if (previewUrl) URL.revokeObjectURL(previewUrl);
+        previewUrl = null;
         preview.removeAttribute("src");
         preview.hidden = true;
         placeholder.hidden = false;
+        save.disabled = true;
     }
 
-    photoInput.addEventListener("change", () => {
-
-        clearPhotoPreview();
-
+    input.addEventListener("change", () => {
+        clearPreview();
         error.textContent = "";
 
-        const file = photoInput.files[0];
+        const file = input.files[0];
+        if (!file) return;
 
-        if (!file) {
+        if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+            error.textContent = "Select a JPG, PNG or WebP image.";
+            input.value = "";
             return;
         }
 
-        const allowedTypes = [
-            "image/jpeg",
-            "image/png",
-            "image/webp"
-        ];
-
-        if (!allowedTypes.includes(file.type)) {
-
-            error.textContent =
-                "Please select a JPG, PNG or WebP image.";
-
-            photoInput.value = "";
+        if (file.size > 5 * 1024 * 1024) {
+            error.textContent = "Maximum upload size is 5 MiB.";
+            input.value = "";
             return;
         }
 
         previewUrl = URL.createObjectURL(file);
-
         preview.src = previewUrl;
         preview.hidden = false;
         placeholder.hidden = true;
     });
 
-    preview.addEventListener("error", () => {
+    preview.addEventListener("load", () => {
+        if (!previewUrl || busy) return;
 
-        clearPhotoPreview();
-        photoInput.value = "";
+        if (preview.naturalWidth * preview.naturalHeight > 16000000) {
+            clearPreview();
+            input.value = "";
+            error.textContent = "Maximum image resolution is 16 MP.";
+            return;
+        }
 
-        error.textContent =
-            "The selected image could not be opened.";
+        save.disabled = false;
     });
 
-    document.getElementById("cancelPetPhotoButton")
-        .addEventListener("click", () => {
-            photoModal.close();
-        });
+    preview.addEventListener("error", () => {
+        if (!previewUrl) return;
+        clearPreview();
+        input.value = "";
+        error.textContent = "The selected image could not be opened.";
+    });
 
-    photoModal.addEventListener("close", () => {
+    cancel.addEventListener("click", () => {
+        if (!busy) modal.close();
+    });
 
-        clearPhotoPreview();
+    modal.addEventListener("cancel", event => {
+        if (busy) event.preventDefault();
+    });
+
+    modal.addEventListener("close", () => {
+        clearPreview();
         petPhotoForm.reset();
         error.textContent = "";
     });
 
-    petPhotoForm.addEventListener("submit", event => {
-
+    petPhotoForm.addEventListener("submit", async event => {
         event.preventDefault();
 
-        error.textContent =
-            "Backend integration is pending.";
+        if (busy || save.disabled || !input.files[0]) return;
+
+        const petId = document.getElementById("photoPetId").value;
+        const contextId = new URLSearchParams(location.search).get("petId");
+
+        if (!petId || petId !== contextId) {
+            error.textContent = "Invalid pet selection.";
+            return;
+        }
+
+        const data = new FormData();
+        data.append("image", input.files[0]);
+
+        busy = true;
+        save.disabled = true;
+        cancel.disabled = true;
+        input.disabled = true;
+        error.textContent = "";
+
+        try {
+            await apiRequest(clinicalPhotoPath(petId), {
+                method: "PUT",
+                body: data
+            });
+
+            modal.close();
+            location.reload();
+        } catch (err) {
+            error.textContent = err.message;
+        } finally {
+            busy = false;
+            cancel.disabled = false;
+            input.disabled = false;
+            save.disabled = !input.files[0];
+        }
     });
 }
+
 // Edit Clinical Record
 
 const editClinicalForm = document.getElementById("editClinicalForm");
@@ -3104,8 +3338,7 @@ if (clinicContactForm) {
 }
 
 // Shared Pawthy theme
-const savedTheme = localStorage.getItem("pawthy_theme") || "light";
-document.documentElement.setAttribute("data-theme", savedTheme);
+
 
 if (document.body.classList.contains("vet-page")) {
     const logoutButton = document.querySelector("#logoutButton, #signOutButton");
@@ -3156,9 +3389,88 @@ if (document.body.classList.contains("vet-page")) {
 
         updateThemeLabel();
 
-        import("./auth.js").then(({ initTheme }) => {
-            initTheme("theme-toggle");
+        const themeToken = sessionStorage.getItem("pawthy_token");
+
+        function sameThemeSession() {
+            return Boolean(themeToken) &&
+                sessionStorage.getItem("pawthy_token") === themeToken;
+        }
+
+        function applyAccountTheme(value) {
+            if (!["LIGHT", "DARK"].includes(value)) {
+                throw new Error("Invalid account theme.");
+            }
+
+            const theme = value.toLowerCase();
+            document.documentElement.dataset.theme = theme;
+            if (sameThemeSession()) {
+                try {
+                    sessionStorage.setItem(
+                        "pawthy_vet_theme_cache",
+                        JSON.stringify({ token: themeToken, theme: value })
+                    );
+                } catch {}
+            }
+
+            themeButton.textContent =
+                theme === "dark" ? "☀️ Light" : "🌙 Dark";
+            updateThemeLabel();
+        }
+
+        async function loadAccountTheme() {
+            themeButton.disabled = true;
+
+            try {
+                const preference = await apiRequest("/me/theme");
+
+                if (!sameThemeSession()) return;
+
+                applyAccountTheme(preference.theme);
+            } catch {
+                if (sameThemeSession()) {
+                    alert("Unable to load your saved theme. The current theme will be used.");
+                }
+            } finally {
+                if (sameThemeSession()) {
+                    themeButton.disabled = false;
+                }
+            }
+        }
+
+        themeButton.textContent =
+            document.documentElement.dataset.theme === "dark"
+                ? "☀️ Light" : "🌙 Dark";
+        updateThemeLabel();
+
+        themeButton.addEventListener("click", async () => {
+            if (!sameThemeSession() || themeButton.disabled) return;
+
+            const next = document.documentElement.dataset.theme === "dark"
+                ? "LIGHT" : "DARK";
+
+            themeButton.disabled = true;
+
+            try {
+                const preference = await apiRequest("/me/theme", {
+                    method: "PATCH",
+                    body: JSON.stringify({ theme: next })
+                });
+
+                if (!sameThemeSession()) return;
+
+                applyAccountTheme(preference.theme);
+            } catch {
+                if (sameThemeSession()) {
+                    alert("Unable to save your theme. Please try again.");
+                }
+            } finally {
+                if (sameThemeSession()) {
+                    themeButton.disabled = false;
+                }
+            }
         });
+
+        loadAccountTheme();
     }
 }
 /* PET PROFILE LIST */
@@ -3182,7 +3494,9 @@ if (petsTable) {
 
         const filtered = allPets.filter(pet =>
             [pet.id, pet.name, pet.species_code,
-             pet.breed, pet.owner_id]
+             pet.breed, pet.owner_id,
+             displayLabel(pet.clinical_status),
+             pet.archived_by_owner ? "Archived by Owner" : "Not Archived"]
                 .some(value =>
                     String(value || "").toLowerCase().includes(query)
                 )
@@ -3192,7 +3506,9 @@ if (petsTable) {
             const row = document.createElement("tr");
 
             const values = [
-                pet.name,
+                pet.name + (pet.clinical_status !== "ACTIVE"
+                    ? " — " + displayLabel(pet.clinical_status) : "")
+                    + (pet.archived_by_owner ? " — Archived by Owner" : ""),
                 pet.species_code === "OTHER"
                     ? (pet.other_species_name || "Other")
                     : displayLabel(pet.species_code),
@@ -3337,6 +3653,7 @@ if (petsTable) {
 
                 const heading = document.createElement("h2");
                 heading.textContent = pet.name;
+                mountClinicalPhoto(card, pet, true);
                 card.appendChild(heading);
 
                 const subtitle = document.createElement("p");
@@ -3349,6 +3666,9 @@ if (petsTable) {
 
                 const fields = [
                     ["Pet Owner", owner.full_name],
+                    ["Clinical Status", displayLabel(pet.clinical_status)],
+                    ["Owner Archive", pet.archived_by_owner
+                        ? "Archived by Owner" : "Not Archived"],
                     ["Species", pet.species_code === "OTHER"
                         ? (pet.other_species_name || "Other")
                         : displayLabel(pet.species_code)],
@@ -4022,7 +4342,7 @@ if (observationsTable) {
 
             pets.forEach(pet => {
                 petSelect.add(new Option(
-                    scoped ? pet.name : context ? pet.name : `${pet.name} (${pet.owner_id})`,
+                    scoped ? pet.name : `${pet.name} (${pet.owner_id})`,
                     pet.id
                 ));
             });
@@ -4040,8 +4360,9 @@ if (observationsTable) {
                 petSelect.value = petId;
                 await loadObservations();
             }
-
+            finishWorkspaceLoading();
         } catch (error) {
+            finishWorkspaceLoading(error);
             message.textContent =
                 error.message || "Unable to load pets.";
         }
@@ -4070,6 +4391,84 @@ if (clinicalTable) {
     const petSelect = field("clinicalPet");
 
     let records = [];
+    const deletedMode = new URLSearchParams(location.search)
+        .get("records") === "deleted";
+
+    const tabs = document.createElement("div");
+    tabs.className = "modal-actions";
+
+    for (const [label, deleted] of [
+        ["Active Records", false],
+        ["Deleted Records", true]
+    ]) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.textContent = label;
+        button.disabled = deleted === deletedMode;
+        button.addEventListener("click", () => {
+            const url = new URL(location.href);
+            if (deleted) url.searchParams.set("records", "deleted");
+            else url.searchParams.delete("records");
+            location.assign(url.href);
+        });
+        tabs.appendChild(button);
+    }
+
+    clinicalTable.closest(".owners-panel").prepend(tabs);
+
+    const lifecycleButton = document.createElement("button");
+    lifecycleButton.type = "button";
+    lifecycleButton.id = "clinicalLifecycleButton";
+    lifecycleButton.textContent = deletedMode ? "Restore Record" : "Delete Record";
+
+    const lifecycleError = document.createElement("p");
+    lifecycleError.setAttribute("role", "alert");
+
+    const detailModal = field("clinicalDetailsModal");
+    const editButton = field("editClinicalButton");
+    editButton.after(lifecycleButton);
+    detailModal.querySelector(".modal-actions").before(lifecycleError);
+
+    lifecycleButton.addEventListener("click", async () => {
+        const record = lifecycleButton.selectedRecord;
+        if (!record || lifecycleButton.disabled) return;
+
+        const confirmed = window.confirm(deletedMode
+            ? "Restore this clinical record?"
+            : "Delete this clinical record? You can restore it later.");
+
+        if (!confirmed) return;
+
+        lifecycleButton.disabled = true;
+        editButton.disabled = true;
+        lifecycleError.textContent = "";
+
+        try {
+            const context = await getClinicalPetContext();
+
+            if (context && context.petId !== record.pet_id) {
+                throw new Error("Invalid pet selection.");
+            }
+
+            const path = `/pets/${encodeURIComponent(record.pet_id)}/medical-records/${encodeURIComponent(record.id)}`;
+
+            await apiRequest(
+                deletedMode ? `${path}/restore` : path,
+                { method: deletedMode ? "POST" : "DELETE" }
+            );
+
+            detailModal.close();
+            alert(deletedMode
+                ? "Clinical record restored successfully."
+                : "Clinical record deleted successfully.");
+            location.reload();
+        } catch (error) {
+            lifecycleError.textContent = error.message;
+        } finally {
+            lifecycleButton.disabled = false;
+            editButton.disabled = deletedMode;
+        }
+    });
 
     async function fetchAllClinical(path) {
         const items = [];
@@ -4114,7 +4513,11 @@ if (clinicalTable) {
 
 
         field("editClinicalButton").selectedRecord = record;
-        field("editClinicalButton").disabled = false;
+        field("editClinicalButton").disabled = deletedMode;
+        field("editClinicalButton").hidden = deletedMode;
+        lifecycleButton.selectedRecord = record;
+        lifecycleButton.disabled = false;
+        lifecycleError.textContent = "";
 
         field("clinicalDetailsModal").showModal();
     }
@@ -4175,7 +4578,9 @@ if (clinicalTable) {
 
         message.textContent = filtered.length
             ? `${filtered.length} clinical record(s) found.`
-            : "No clinical records found.";
+            : deletedMode
+                ? "No deleted clinical records found."
+                : "No clinical records found.";
     }
 
     async function initializeClinicalRecords() {
@@ -4238,7 +4643,7 @@ if (clinicalTable) {
 
             for (const pet of pets) {
                 const petRecords = await fetchAllClinical(
-                    `/pets/${encodeURIComponent(pet.id)}/medical-records`
+                    `/pets/${encodeURIComponent(pet.id)}/medical-records${deletedMode ? "/deleted" : ""}`
                 );
 
                 petRecords.forEach(record => {
@@ -4251,18 +4656,18 @@ if (clinicalTable) {
 
             records = loadedRecords.sort((a, b) =>
                 b.visit_date.localeCompare(a.visit_date) ||
-                String(b.created_at || "").localeCompare(
-                    String(a.created_at || "")
-                ) ||
-                String(a.id).localeCompare(String(b.id))
+                // Match the medical-record API's descending ID tie-break.
+                String(b.id).localeCompare(String(a.id))
             );
 
             search.disabled = false;
 
             renderClinicalRecords();
-            field("createClinicalButton").disabled = false;
-
+            field("createClinicalButton").disabled = deletedMode;
+            field("createClinicalButton").hidden = deletedMode;
+            finishWorkspaceLoading();
         } catch (error) {
+            finishWorkspaceLoading(error);
             message.textContent =
                 error.message || "Unable to load clinical records.";
         }
@@ -5076,7 +5481,10 @@ async function mountPetWorkspace() {
         ["Breed", pet.breed],
         ["Sex", displayLabel(pet.sex)],
         ["Birth Date", displayDate(pet.date_of_birth)],
-        ["Microchipped", displayLabel(pet.microchip_status)]
+        ["Microchipped", displayLabel(pet.microchip_status)],
+        ["Clinical Status", displayLabel(pet.clinical_status)],
+        ["Owner Archive", pet.archived_by_owner
+            ? "Archived by Owner" : "Not Archived"]
     ];
 
     fields.forEach(([label, value]) => {
@@ -5116,6 +5524,7 @@ async function mountPetWorkspace() {
         navigation.appendChild(link);
     });
 
+    mountClinicalPhoto(card, pet);
     card.append(title, subtitle, details, edit, navigation);
 
     const content = document.createElement("div");
@@ -5138,3 +5547,51 @@ mountPetWorkspace()
         console.warn("Pet workspace could not be loaded:", error.message);
         finishWorkspaceLoading(error, true);
     });
+
+
+// English fallback for native form validation.
+document.addEventListener("invalid", event => {
+    const field = event.target;
+
+    if (!field.form || field.form.noValidate ||
+        field.validity.customError) return;
+
+    let message = "";
+
+    if (field.validity.valueMissing) {
+        message = field.tagName === "SELECT"
+            ? "Please select an option."
+            : field.type === "file"
+                ? "Please select a file."
+                : "Please complete this field.";
+    } else if (field.validity.typeMismatch) {
+        message = field.type === "email"
+            ? "Please enter a valid email address."
+            : "Please enter a valid value.";
+    } else if (!field.validity.valid) {
+        message = "Please enter a valid value.";
+    }
+
+    if (!message) return;
+
+    field.setCustomValidity(message);
+
+    // Clear only this fallback, preserving other validators.
+    function clearFallback() {
+        if (field.validationMessage === message) {
+            field.setCustomValidity("");
+        }
+        field.removeEventListener("input", clearFallback);
+        field.removeEventListener("change", clearFallback);
+        form.removeEventListener("reset", clearFallback);
+        dialog?.removeEventListener("close", clearFallback);
+    }
+
+    const form = field.form;
+    const dialog = field.closest("dialog");
+
+    field.addEventListener("input", clearFallback);
+    field.addEventListener("change", clearFallback);
+    form.addEventListener("reset", clearFallback);
+    dialog?.addEventListener("close", clearFallback);
+}, true);

@@ -1,12 +1,32 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+    <script>
+        (() => {
+            let theme = "light";
+            try {
+                const token = sessionStorage.getItem("pawthy_token");
+                const cached = JSON.parse(
+                    sessionStorage.getItem("pawthy_vet_theme_cache") || "null"
+                );
+                if (token && cached?.token === token &&
+                    ["LIGHT", "DARK"].includes(cached.theme)) {
+                    theme = cached.theme.toLowerCase();
+                }
+            } catch {}
+            document.documentElement.dataset.theme = theme;
+            const params = new URLSearchParams(location.search);
+            if (params.has("ownerId") || params.has("petId")) {
+                document.documentElement.classList.add("workspace-pending");
+            }
+        })();
+    </script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Pawthy | Vaccination Records</title>
     <link rel="stylesheet" href="css/vet.css?v=sprint4-final-logo">
     <link rel="icon" type="image/png" href="assets/pawthy-logo.png">
-    <script src="js/vet.js?v=sprint4-navigation-final1" defer></script>
+    <script src="js/vet.js?v=sprint4-theme-flash-fix" defer></script>
 </head>
 
 <body class="vet-page">
@@ -35,6 +55,9 @@
     </aside>
 
     <main class="main-content">
+        <div id="workspaceLoading" class="workspace-loading" role="status" hidden>
+            Loading workspace...
+        </div>
 
         <header class="page-header">
             <div>

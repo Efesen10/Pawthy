@@ -33,6 +33,12 @@ export async function loginOwner(ownerId, password) {
 
   sessionStorage.setItem("pawthy_owner_id", ownerId.trim());
 
+  // Start on Pet Profile after a new sign-in.
+  sessionStorage.removeItem(
+    `pawthy_active_tab_${ownerId.trim()}`
+  );
+
+
   // First login tutorial eligibility
   if (data.must_change_password) {
     sessionStorage.setItem("pawthy_owner_tour_eligible", "1");
@@ -96,15 +102,16 @@ export async function changePassword(
 }
 
 export async function logout() {
+  // apiFetch captures the current token before its first await. Retire it
+  // locally before late dashboard responses can trigger an expiry alert.
+  const request = apiFetch("/auth/logout", { method: "POST" });
+  clearSession();
   try {
-    await apiFetch("/auth/logout", {
-      method: "POST",
-    });
+    await request;
   } catch {
     // Ignore logout errors
   } finally {
-    clearSession();
-    window.location.href = "login.html";
+    if (!getToken()) window.location.href = "login.html";
   }
 }
 
