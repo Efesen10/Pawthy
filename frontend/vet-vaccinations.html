@@ -15,6 +15,10 @@
                 }
             } catch {}
             document.documentElement.dataset.theme = theme;
+            const params = new URLSearchParams(location.search);
+            if (params.has("ownerId") || params.has("petId")) {
+                document.documentElement.classList.add("workspace-pending");
+            }
         })();
     </script>
     <meta charset="UTF-8">
@@ -51,6 +55,9 @@
     </aside>
 
     <main class="main-content">
+        <div id="workspaceLoading" class="workspace-loading" role="status" hidden>
+            Loading workspace...
+        </div>
 
         <header class="page-header">
             <div>

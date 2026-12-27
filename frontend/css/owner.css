@@ -1417,6 +1417,9 @@ input[aria-invalid="true"] {
 }
 
 [data-theme="dark"] .btn-primary,
+[data-theme="dark"] .pet-pill.active,
+[data-theme="dark"] .pet-pill.active .pet-avatar-sm,
+[data-theme="dark"] .btn-danger,
 [data-theme="dark"] .tab-btn.active {
   color: #10251C;
 }
