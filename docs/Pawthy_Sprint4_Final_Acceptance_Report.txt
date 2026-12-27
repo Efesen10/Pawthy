@@ -1,0 +1,195 @@
+PAWTHY - SPRINT 4 FINAL PRODUCT OWNER ACCEPTANCE
+================================================
+
+Project: Pawthy - Pet Health Portal
+Course: SENG 321 | Team 10
+Prepared by: Deniz Alagöz - Product Owner / Requirements Engineer
+Review date: 26 December 2026
+Delivery status update: 27 December 2026
+Tested branch: develop
+Tested integrated commit: b4ad0d27909b3c968dc4dc7022b2885e6b3d07e7
+Related issue: #82
+PO decision: ACCEPTED WITH MINOR LIMITATIONS
+Team approval: Confirmed by the Product Owner on 27 December 2026
+
+1. PURPOSE AND SCOPE
+--------------------
+
+This report records the final focused manual acceptance review following
+the Sprint 4 corrections. It updates the findings from the 20/22 December
+Product Owner Acceptance Review and the 24 December Manual Retest Report.
+
+The latest owner integration (PR #93) and veterinarian UI corrections
+(PR #94) were included in the locally tested develop revision. The PO
+tested the remaining findings using synthetic accounts and records in
+the local development environment. The earlier passing checks are
+retained as historical evidence; they were not all executed again.
+
+This is a manual PO acceptance record, not an independent automated QA
+report or proof that every SRS requirement was tested on this revision.
+
+2. FINAL MANUAL ACCEPTANCE RESULTS
+----------------------------------
+
+ID   Scenario                                   Result
+01   Personal Notes                             PASS
+02   Personal Photo Gallery                     PASS
+03   Official Pet Photo                         PASS
+04   Archive and Restore                        PASS
+05   Vaccination Notifications                  PASS
+06   Appointment Notifications                  PASS
+07   Account-based Theme                        PASS
+08   Tutorial Persistence                       PASS
+09   Birthday Message                           PASS
+10   Email Validation                           PASS
+11   Pet Switching                              PASS
+12   Technical IDs                              PARTIAL
+
+Summary: 12 targeted checks
+- PASS: 11 (91.7%)
+- PARTIAL: 1 (8.3%)
+- FAIL: 0
+
+The percentage refers only to this final focused checklist, not the
+percentage of all project requirements implemented or tested.
+
+3. RESOLUTION OF PREVIOUS FINDINGS
+----------------------------------
+
+Personal notes, personal photo management, official pet photo visibility,
+pet archive/restore, notification read acknowledgement, appointment
+notifications, account-based theme, guided-tour persistence and birthday
+messages all passed the final manual acceptance checklist.
+
+The previously failing English email validation check now passes.
+The previously partial pet-switch transition check also passes.
+
+Vaccination reminder behavior was confirmed using a test vaccine with
+a next due date of 28 December 2026. The owner saw the Upcoming reminder
+on 26 December and the previously completed reminder remained in history.
+The vaccination notification read-state check was reported as PASS.
+An appointment alone does not create a vaccination due-date reminder;
+these are separate features.
+
+The earlier active reminder, owner appointment visibility, authenticated
+clinic calendar and sampled authentication workflows passed on
+24 December. Those results are retained, not counted twice as new tests.
+
+4. ACCEPTED MINOR LIMITATIONS AND PRODUCT DECISIONS
+--------------------------------------------------
+
+L-01 - Technical identifier presentation
+Status: PARTIAL | Severity: Low | Category: UI consistency
+Some unnecessary identifiers are intermittently visible in the UI.
+The PO accepts this remaining cosmetic discrepancy; it does not prevent
+release acceptance of the tested build. Operational Owner IDs required
+for login and account identification must remain available. This decision
+does not imply that all identifier displays have been inspected.
+
+L-02 - Veterinarian password recovery
+Status: Accepted limitation | Priority: Low | Release blocker: No
+Pet owners can have their passwords reset by the veterinarian.
+A veterinarian does not have a self-service password recovery screen.
+For the current single-clinic scope, a trusted system administrator can
+reset the veterinarian password through Django's management command.
+Production recovery must be restricted to authorized administrators;
+account identification, session/token invalidation and safe recovery
+procedures must be addressed before real-world operation.
+Self-service veterinarian password recovery is a future enhancement.
+The PO accepts administrator-assisted recovery for this release. This
+is a recorded product limitation, not a claim that a self-service
+recovery mechanism has been implemented.
+
+5. DELIVERY CHECKPOINT AND APPROVED SCOPE
+------------------------------------------
+
+- PR #93 and PR #94 were merged into develop and included in the
+  manually tested revision.
+- PR #95 was merged on 27 December after the manual review. Its QA
+  evidence and the post-merge CI are recorded in Section 7.
+- Scrum Master documents were merged in PR #98. Main and develop
+  integration for the final PO documents and release tag is an
+  administrative delivery step, not an outstanding product decision.
+- The application runs locally. Docker startup was verified earlier
+  in PR #85; a public deployment was not performed. This report does
+  not claim a new Docker startup on the latest revision.
+- The local root URL returned 404 because no root route was configured.
+  A local redirect to /frontend/index.html was tested by the PO, but
+  is not confirmed in the repository. Use the documented explicit
+  landing-page URL.
+- The PO reports team approval of the present product, including the
+  limited vaccination preset catalogue with custom-name entry and
+  minor UI discrepancies. No new feature or scope decision is required.
+
+6. PRODUCT OWNER DECISION
+-------------------------
+
+ACCEPTED WITH MINOR LIMITATIONS - 26 December 2026.
+Team approval confirmed by PO - 27 December 2026.
+
+The final focused checklist contains no failing check. The remaining
+identifier presentation issue, limited preset vaccine catalogue and
+administrator-assisted veterinarian password recovery are accepted
+limitations for the current project scope.
+
+This decision supersedes the earlier withheld acceptance for the
+specific corrected findings recorded here. It applies to the tested
+integrated develop revision and the stated evidence. It is not a claim
+that all possible scenarios, security properties, or SRS requirements
+were independently verified, or that the application has been deployed
+publicly. The team has accepted the product; only the final PO
+documentation, issue closeout, release reference and submission
+remain as administrative activities.
+
+References:
+Original acceptance issue: https://github.com/HUARGE/Pawthy/issues/82
+Tested revision: https://github.com/HUARGE/Pawthy/commit/b4ad0d27909b3c968dc4dc7022b2885e6b3d07e7
+Owner integration: https://github.com/HUARGE/Pawthy/pull/93
+Veterinarian polish: https://github.com/HUARGE/Pawthy/pull/94
+Final QA integration: https://github.com/HUARGE/Pawthy/pull/95
+Prior manual evidence: Pawthy_Sprint4_Manual_Retest_Report.txt (24 December 2026)
+
+7. DELIVERY STATUS UPDATE - 27 DECEMBER 2026
+-------------------------------------------
+
+The original manual test outcomes above remain unchanged. The PO has
+subsequently confirmed the team's approval of the present product
+and the limitations recorded in this report. No product decisions
+remain outstanding.
+
+PR #95 was merged on 27 December at 5b1e3d75944d512f57dbfecd166b5ed954cd0181.
+The independent QA report documents 245 Django, 31 browser and 4
+calendar tests passing locally on the follow-up candidate (280
+executions). CI on the merged QA commit, main and develop with the Scrum
+documents passed 245 Django tests and measured 96% Python statement
+coverage. These are independent QA/CI results, not new PO manual tests.
+
+QA merge CI: https://github.com/HUARGE/Pawthy/actions/runs/52096531380
+Main CI: https://github.com/HUARGE/Pawthy/actions/runs/52099677383
+Develop CI: https://github.com/HUARGE/Pawthy/actions/runs/52104383363
+QA report: https://github.com/HUARGE/Pawthy/blob/e4a17da208d3b3f3293402fb955b7e6e7efac24c/docs/sprint-reports/sprint4-final-qa.md
+QA follow-up: https://github.com/HUARGE/Pawthy/blob/e4a17da208d3b3f3293402fb955b7e6e7efac24c/docs/sprint-reports/sprint4-followup-checks.md
+
+Issues #63, #64, #66, #67, #68, #69 and #70 have been closed. Issue #82
+remains open for final submission closeout. The Scrum Master reports
+were merged in PR #98: https://github.com/HUARGE/Pawthy/pull/98.
+
+Current application and documentation checkpoints:
+- Main: 145cac9546e773a01dd890595846d60463d72534
+- Develop: e4a17da208d3b3f3293402fb955b7e6e7efac24c
+The final submission tag and SHA must be confirmed after the last PO
+documentation merge. Public deployment was not performed. Local Docker
+startup had been verified earlier in PR #85; no new Docker startup
+test on the latest revision is claimed.
+
+The acceptance decision is final for the approved project scope. It
+is not a claim that every criterion was re-executed. The corresponding
+final requirements report consolidates the older verification and
+addendum into one current document.
+
+Related final requirements evidence:
+Pawthy_Sprint4_Final_Requirements_Verification_Report.txt
+Design reference:
+https://www.figma.com/design/C4DZKxnmPSF7D4CARQjhJ9/pawthy-qa-n-uiux-improv?node-id=10-9
+
+END OF REPORT
